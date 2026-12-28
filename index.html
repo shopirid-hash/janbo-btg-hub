@@ -1,1720 +1,1786 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="scroll-smooth">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>janbo_btg — POS & Distribution Hub</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/lucide@latest"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Plus Jakarta Sans', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            navy: '#0F172A',
+            butter: '#D97706',
+            'butter-light': '#F59E0B',
+            'butter-dark': '#B45309',
+          },
+        },
+      },
+    };
+  </script>
   <style>
     :root {
-      --bg-app: #F4F6F5;
-      --bg-card: rgba(255, 255, 255, 0.90);
-      --text-main: #0F172A;
-      --text-muted: #64748B;
-      --border-subtle: #E2E8F0;
-      --accent: #0F766E;
+      --bg-canvas: #F8FAFC;
+      --glass-bg: rgba(255, 255, 255, 0.82);
+      --glass-border: rgba(15, 23, 42, 0.08);
     }
-    html.dark {
-      --bg-app: #0B1220;
-      --bg-card: rgba(15, 23, 42, 0.88);
-      --text-main: #F8FAFC;
-      --text-muted: #94A3B8;
-      --border-subtle: rgba(148, 163, 184, 0.2);
-      --accent: #14B8A6;
+    .dark {
+      --bg-canvas: #090D16;
+      --glass-bg: rgba(15, 23, 42, 0.76);
+      --glass-border: rgba(255, 255, 255, 0.10);
     }
     body {
+      background: var(--bg-canvas);
       font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-      background: var(--bg-app);
-      color: var(--text-main);
-      margin: 0;
     }
-    .font-mono { font-family: 'JetBrains Mono', ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-    .glass-card {
-      background: var(--bg-card);
-      backdrop-filter: blur(12px);
-      border: 1px solid var(--border-subtle);
-      border-radius: 1rem;
-      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
-    }
-    .nav-item.active {
-      background: #0F766E;
-      color: #FFFFFF !important;
-    }
-    .sub-tab.active {
-      background: #0F172A;
-      color: #FFFFFF;
-    }
-    html.dark .sub-tab.active {
-      background: #14B8A6;
-      color: #0B1220;
+    .glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border);
     }
     @media print {
       .no-print { display: none !important; }
-      body { background: #FFFFFF !important; color: #0F172A !important; }
-      .glass-card { box-shadow: none !important; border: 1px solid #CBD5E1 !important; break-inside: avoid; }
+      body { background: #fff !important; color: #000 !important; }
+      .print-page-break { page-break-before: always; break-before: page; }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
-
-  <!-- Banner Mode Preview -->
-  <div id="previewBanner" class="no-print bg-amber-600 text-white text-xs font-semibold px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-    <div class="flex items-center gap-2">
-      <i data-lucide="flask-conical" class="w-4 h-4"></i>
-      <span>MODE PREVIEW AKTIF (IS_PREVIEW = true) — Data simulasi lokal, aman untuk uji coba seluruh fitur.</span>
-    </div>
-    <span class="font-mono bg-black/20 px-2 py-0.5 rounded-full">Periode: <span id="bannerPeriode">2027</span></span>
-  </div>
-
-  <div class="flex flex-1 min-h-0">
+<body class="text-slate-800 dark:text-slate-100 antialiased selection:bg-butter/20">
+  <div id="app" class="min-h-screen flex flex-col lg:flex-row">
     <!-- Sidebar Desktop -->
-    <aside class="no-print hidden lg:flex flex-col w-64 shrink-0 border-r p-4 gap-2" style="background: var(--bg-card); border-color: var(--border-subtle);">
-      <div class="flex items-center gap-3 px-2 py-3 mb-2 border-b" style="border-color: var(--border-subtle);">
-        <div class="w-10 h-10 rounded-xl bg-teal-700 text-white flex items-center justify-center font-extrabold text-sm">JB</div>
+    <aside class="no-print hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 glass border-r z-30">
+      <div class="p-4 border-b border-slate-200/70 dark:border-white/10 flex items-center gap-3">
+        <img id="brandLogoImg" src="https://placehold.co/44x44/0F172A/F59E0B?text=JB" alt="Logo" onerror="this.src='https://placehold.co/44x44/0F172A/F59E0B?text=JB'" class="w-11 h-11 rounded-xl object-cover shrink-0" />
         <div class="min-w-0">
-          <div class="font-extrabold text-sm truncate" id="brandName">janbo_btg</div>
-          <div class="text-[11px] truncate" style="color: var(--text-muted);" id="brandTagline">POS & Distribution Hub</div>
+          <div id="brandNameText" class="font-extrabold text-sm tracking-tight truncate">janbo_btg</div>
+          <div id="brandTaglineText" class="text-[11px] text-slate-500 dark:text-slate-400 truncate">Purnama Butter Cookies Hub</div>
         </div>
       </div>
-      <nav id="sidebarNav" class="flex-1 space-y-1 overflow-y-auto"></nav>
-      <div class="pt-3 border-t text-[11px]" style="border-color: var(--border-subtle); color: var(--text-muted);">
-        <div class="flex items-center justify-between">
-          <span>Role: <strong>owner</strong></span>
-          <span class="text-emerald-600 font-semibold">● Online</span>
-        </div>
+      <nav id="desktopNav" class="flex-1 overflow-y-auto p-3 space-y-1 text-sm"></nav>
+      <div class="p-3 border-t border-slate-200/70 dark:border-white/10 flex items-center justify-between gap-2">
+        <span id="roleBadge" class="text-[11px] font-mono px-2 py-1 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">owner · preview</span>
+        <button type="button" onclick="toggleTheme()" class="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-200/70 dark:bg-white/10 hover:opacity-90">Tema</button>
       </div>
     </aside>
 
-    <!-- Konten Utama -->
-    <div class="flex-1 flex flex-col min-w-0">
+    <!-- Main Column -->
+    <div class="flex-1 lg:pl-64 flex flex-col min-w-0 pb-20 lg:pb-8">
       <!-- Top Bar -->
-      <header class="no-print sticky top-0 z-30 border-b px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3" style="background: var(--bg-card); border-color: var(--border-subtle); backdrop-filter: blur(12px);">
-        <div class="flex items-center gap-3">
-          <button id="mobileMenuBtn" class="lg:hidden p-2 rounded-xl border" style="border-color: var(--border-subtle);">
-            <i data-lucide="menu" class="w-5 h-5"></i>
-          </button>
+      <header class="no-print sticky top-0 z-20 glass border-b px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="mobileLogoImg" src="https://placehold.co/36x36/0F172A/F59E0B?text=JB" alt="Logo" onerror="this.src='https://placehold.co/36x36/0F172A/F59E0B?text=JB'" class="lg:hidden w-9 h-9 rounded-xl object-cover" />
           <div>
-            <h1 id="pageTitle" class="font-extrabold text-base lg:text-lg leading-tight">Dashboard Eksekutif</h1>
-            <p class="text-xs" style="color: var(--text-muted);">Distribusi Musiman Purnama Butter Cookies — Batang</p>
+            <h1 id="pageTitle" class="text-base sm:text-lg font-extrabold tracking-tight">Dashboard Eksekutif</h1>
+            <p id="modeBanner" class="text-[11px] text-amber-700 dark:text-amber-300">Mode Uji Coba Lokal (IS_PREVIEW = true) · Data simulasi 22 SKU</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
-          <select id="periodeSelect" class="text-xs font-mono font-semibold px-3 py-2 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-            <option value="2027">2027 (Aktif)</option>
-            <option value="2026">2026 (Arsip)</option>
-            <option value="2025">2025 (Arsip)</option>
-            <option value="2024">2024 (Arsip)</option>
+          <label class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">Periode</label>
+          <select id="periodeSelect" onchange="changePeriode(this.value)" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10">
+            <option value="2027">2027</option>
+            <option value="2026">2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
           </select>
-          <button id="themeToggle" class="p-2 rounded-xl border hover:bg-slate-200/40" style="border-color: var(--border-subtle);" title="Ganti Tema Terang/Gelap">
-            <i data-lucide="moon" class="w-4 h-4"></i>
-          </button>
+          <button type="button" onclick="toggleTheme()" class="lg:hidden px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-200/70 dark:bg-white/10">Tema</button>
         </div>
       </header>
 
       <!-- Submenu Tabs -->
-      <div id="subMenuBar" class="no-print px-4 lg:px-6 pt-4 flex flex-wrap gap-2"></div>
+      <div id="subTabsBar" class="no-print px-4 pt-3 flex flex-wrap gap-2"></div>
 
-      <!-- Area Halaman -->
-      <main id="mainContent" class="flex-1 p-4 lg:p-6 pb-24 lg:pb-8 space-y-5 overflow-x-hidden"></main>
+      <!-- Dynamic Content -->
+      <main id="mainContent" class="p-4 space-y-4"></main>
     </div>
-  </div>
 
-  <!-- Drawer Mobile -->
-  <div id="mobileDrawer" class="no-print fixed inset-0 z-50 hidden">
-    <div class="absolute inset-0 bg-black/40" onclick="toggleMobileDrawer(false)"></div>
-    <aside class="absolute left-0 top-0 bottom-0 w-72 p-4 flex flex-col gap-2" style="background: var(--bg-app);">
-      <div class="flex items-center justify-between pb-3 border-b" style="border-color: var(--border-subtle);">
-        <span class="font-extrabold text-base">Menu janbo_btg</span>
-        <button onclick="toggleMobileDrawer(false)" class="p-1.5 rounded-lg border" style="border-color: var(--border-subtle);">
-          <i data-lucide="x" class="w-4 h-4"></i>
-        </button>
-      </div>
-      <nav id="mobileNav" class="flex-1 space-y-1 overflow-y-auto"></nav>
-    </aside>
-  </div>
-
-  <!-- Modal Global -->
-  <div id="modalOverlay" class="no-print fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-    <div id="modalBox" class="glass-card w-full max-w-2xl max-h-[90vh] overflow-y-auto p-5 lg:p-6"></div>
+    <!-- Bottom Nav Mobile -->
+    <nav id="mobileNav" class="no-print lg:hidden fixed bottom-0 inset-x-0 z-30 glass border-t flex justify-around py-1.5 px-1 text-[10px]"></nav>
   </div>
 
   <!-- Toast Container -->
-  <div id="toastWrap" class="no-print fixed bottom-5 right-5 z-50 space-y-2"></div>
+  <div id="toastContainer" class="no-print fixed bottom-20 lg:bottom-5 right-5 z-50 space-y-2"></div>
+
+  <!-- Modal Container -->
+  <div id="modalBackdrop" class="no-print fixed inset-0 z-50 hidden bg-slate-950/60 backdrop-blur-sm items-center justify-center p-4">
+    <div id="modalCard" class="glass w-full max-w-2xl rounded-2xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between border-b border-slate-200/70 dark:border-white/10 pb-3 mb-4">
+        <h3 id="modalTitle" class="font-bold text-base">Modal</h3>
+        <button type="button" onclick="closeModal()" class="px-2.5 py-1 rounded-lg bg-slate-200/70 dark:bg-white/10 text-xs font-semibold">Tutup</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
 
   <script>
-    // =========================================================================
-    // STATE APLIKASI (MODE PREVIEW LOKAL)
-    // =========================================================================
-    const SUPABASE_CONFIG = {
-      isPreview: localStorage.getItem('janbo_is_preview') !== 'false',
-      url: localStorage.getItem('janbo_sb_url') || '',
-      anonKey: localStorage.getItem('janbo_sb_anon') || ''
-    };
-    let sbClient = null;
-    function initSupabase() {
-      if (!SUPABASE_CONFIG.isPreview && SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey && window.supabase) {
-        sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
-      } else {
-        sbClient = null;
-      }
-      const banner = document.getElementById('previewBanner');
-      if (banner) banner.classList.toggle('hidden', !SUPABASE_CONFIG.isPreview);
-    }
+    const STORAGE_KEY = 'janbo_btg_state_v2';
 
-    const state = {
-      periode: '2027',
-      currentMenu: 'dashboard',
-      currentSub: '',
-      brand: {
-        nama: 'janbo_btg',
-        tagline: 'POS & Distribution Hub'
+    const MENU_CONFIG = [
+      { id: 'dashboard', label: 'Dashboard', icon: '📊', tabs: [] },
+      {
+        id: 'rekap_order',
+        label: 'Rekap Order',
+        icon: '🧾',
+        tabs: [
+          { id: 'daftar', label: 'Daftar Pesanan PO' },
+          { id: 'konversi', label: 'Proses Nota' },
+          { id: 'nota', label: 'Nota Kasir' },
+          { id: 'pelunasan', label: 'Pelunasan' },
+          { id: 'kirim', label: 'Kirim' },
+        ],
       },
-      periodeParams: {
-        ambang_cashback_pcs: 35,
-        nominal_cashback: 50000,
-        tarif_packing: 3000,
-        ongkir_lokal: 5000
+      {
+        id: 'reseller',
+        label: 'Mitra Reseller',
+        icon: '🤝',
+        tabs: [
+          { id: 'data', label: 'Data Reseller' },
+          { id: 'cashback', label: 'Poin & Cashback' },
+        ],
       },
-      produk: [
-        { id: 'SKU-01', kategori: 'Paket Exclusif', nama: 'Paket Exclusif Isi 6', gramasi: '@250gr x 6', harga_ecer: 185000, harga_semi: 180000, harga_reseller: 175000, hpp: 154000 },
-        { id: 'SKU-02', kategori: 'Paket Exclusif', nama: 'Paket Exclusif Isi 4', gramasi: '@250gr x 4', harga_ecer: 135000, harga_semi: 130000, harga_reseller: 125000, hpp: 109000 },
-        { id: 'SKU-03', kategori: 'Paket Lebaran', nama: 'Paket Lebaran Isi 6', gramasi: '@350gr x 6', harga_ecer: 140000, harga_semi: 135000, harga_reseller: 130000, hpp: 115000 },
-        { id: 'SKU-04', kategori: 'Paket Lebaran', nama: 'Paket Lebaran Isi 4', gramasi: '@350gr x 4', harga_ecer: 105000, harga_semi: 100000, harga_reseller: 95000, hpp: 85000 },
-        { id: 'SKU-05', kategori: 'Handbag', nama: 'Handbag Cookies', gramasi: '@400gr', harga_ecer: 115000, harga_semi: 110000, harga_reseller: 105000, hpp: 92000 },
-        { id: 'SKU-06', kategori: 'Hardtop', nama: 'Hardtop Exclusif Dus', gramasi: '@800gr', harga_ecer: 110000, harga_semi: 105000, harga_reseller: 100000, hpp: 86000 },
-        { id: 'SKU-07', kategori: 'Hardtop', nama: 'Hardtop Super', gramasi: '@800gr', harga_ecer: 95000, harga_semi: 90000, harga_reseller: 85000, hpp: 77000 },
-        { id: 'SKU-08', kategori: 'Hardtop', nama: 'Hardtop Premium', gramasi: '@800gr', harga_ecer: 85000, harga_semi: 80000, harga_reseller: 75000, hpp: 63000 },
-        { id: 'SKU-09', kategori: 'Nastar', nama: 'Nastar Kombinasi', gramasi: '@800gr', harga_ecer: 90000, harga_semi: 85000, harga_reseller: 80000, hpp: 65000 },
-        { id: 'SKU-10', kategori: 'Nastar Jumbo', nama: 'Nastar Jumbo', gramasi: '@500gr', harga_ecer: 75000, harga_semi: 75000, harga_reseller: 70000, hpp: 53500 },
-        { id: 'SKU-11', kategori: 'Nastar Tabung', nama: 'Nastar Bulat Tabung', gramasi: '@500gr', harga_ecer: 70000, harga_semi: 65000, harga_reseller: 60000, hpp: 46000 }
-      ],
-      reseller: [
-        { id: 'RSL-01', kode: 'RSL-01', nama: 'Bunda Rina — Limpung', kontak: '081234567890', alamat: 'Jl. Raya Limpung No. 12', zona: 'dalam_kota', is_dropship: false, eligible_pcs: 70 },
-        { id: 'RSL-02', kode: 'RSL-02', nama: 'Mba Diah — Batang', kontak: '081298765432', alamat: 'Perum Batang Asri Blok B3', zona: 'dalam_kota', is_dropship: true, eligible_pcs: 42 },
-        { id: 'RSL-03', kode: 'RSL-03', nama: 'Toko Sinar — Pekalongan', kontak: '085611223344', alamat: 'Jl. Hayam Wuruk No. 5', zona: 'luar_kota', is_dropship: false, eligible_pcs: 28 }
-      ],
-      toko_titipan: [
-        { id: 'TK-01', nama: 'Toko Berkah Limpung', kontak: '081355667788', alamat: 'Pasar Limpung Kios 4' },
-        { id: 'TK-02', nama: 'Snack Corner Batang', kontak: '081399887766', alamat: 'Jl. Pemuda Batang No. 21' }
-      ],
-      mutasi_stok: [
-        { id: 'MUT-001', tanggal: '2027-02-01', produk_id: 'SKU-03', jenis: 'Stok_Masuk', qty: 60, ket: 'Drop Batch #1 Supplier' },
-        { id: 'MUT-002', tanggal: '2027-02-01', produk_id: 'SKU-07', jenis: 'Stok_Masuk', qty: 40, ket: 'Drop Batch #1 Supplier' },
-        { id: 'MUT-003', tanggal: '2027-02-02', produk_id: 'SKU-01', jenis: 'Stok_Masuk', qty: 20, ket: 'Drop Batch #1 Supplier' },
-        { id: 'MUT-004', tanggal: '2027-02-03', produk_id: 'SKU-03', jenis: 'Titip_Toko', qty: 10, ket: 'Surat Titipan TTP-001' }
-      ],
-      rekap_order: [
-        { id: 'PO-001', reseller_id: 'RSL-01', status: 'terbuka', items: [{ produk_id: 'SKU-03', qty: 12, status_alokasi: 'terpenuhi' }, { produk_id: 'SKU-07', qty: 6, status_alokasi: 'terpenuhi' }] }
-      ],
-      nota: [
-        { id: 'NTA-2027-001', reseller_id: 'RSL-03', zona_snapshot: 'luar_kota', status_bayar: 'dp', status_kirim: 'belum_dikirim', total: 1300000, dibayar: 500000, items: [{ produk_id: 'SKU-03', qty: 10, harga: 130000 }] }
-      ],
-      titipan: [
-        { id: 'TTP-001', toko_id: 'TK-01', status: 'aktif', items: [{ produk_id: 'SKU-03', qty_kirim: 10, qty_laku: 0, qty_retur: 0 }] }
-      ],
-      akun_kas: [
-        { id: 'KAS-TUNAI', nama: 'Kas Tunai Gudang', saldo: 1500000 },
-        { id: 'KAS-BCA', nama: 'Bank BCA Operasional', saldo: 4250000 }
-      ],
-      buku_kas: [
-        { id: 'BK-001', tanggal: '2027-02-03', akun_id: 'KAS-BCA', tipe: 'masuk', nominal: 500000, ket: 'DP NTA-2027-001' }
-      ],
-      opex: [
-        { id: 'OPX-001', tanggal: '2027-02-02', kategori: 'Packing', nominal: 120000, ket: 'Bubble wrap & lakban' }
-      ],
-      arsip: [
-        { periode: '2024', masuk: 392, titip: 0, tarik: 0, terjual: 392, omzet: 38300000, hpp: 31467000, laba_kotor: 6833000, opex: null, cashback: 300000 },
-        { periode: '2025', masuk: 265, titip: 0, tarik: 0, terjual: 265, omzet: 28620000, hpp: 24860000, laba_kotor: 3760000, opex: null, cashback: 150000 },
-        { periode: '2026', masuk: 360, titip: 60, tarik: 40, terjual: 360, omzet: 38020000, hpp: 31875000, laba_kotor: 6145000, opex: null, cashback: 250000 }
-      ],
-      audit: [
-        { waktu: '2027-02-03 09:15', aksi: 'INIT', detail: 'Workspace janbo_btg mode preview siap digunakan.' }
-      ]
-    };
-
-    // =========================================================================
-    // DEFINISI 10 MENU UTAMA + UTILITAS PENGATURAN
-    // =========================================================================
-    const MENUS = [
-      { id: 'dashboard', label: 'Dashboard Eksekutif', icon: 'layout-dashboard', sub: [] },
-      { id: 'rekap_order', label: 'Rekap Order', icon: 'clipboard-list', sub: [{ id: 'antrian', label: 'Daftar Pesanan PO' }, { id: 'konversi', label: 'Proses Jadi Nota' }] },
-      { id: 'mitra', label: 'Mitra Reseller', icon: 'users', sub: [{ id: 'reseller', label: 'Data Reseller' }, { id: 'cashback', label: 'Poin & Cashback' }] },
-      { id: 'stok', label: 'Stok Barang', icon: 'boxes', sub: [{ id: 'masuk_retur', label: 'Input Masuk / Retur' }, { id: 'posisi', label: 'Stok Gudang & Riwayat' }] },
-      { id: 'katalog', label: 'Katalog Prodak', icon: 'package', sub: [] },
-      { id: 'konsinyasi', label: 'Konsinyasi', icon: 'store', sub: [{ id: 'titipan', label: 'Daftar Toko' }, { id: 'opname', label: 'Opname & Tarik' }] },
-      { id: 'pos_nota', label: 'POS & Nota', icon: 'receipt', sub: [{ id: 'kasir', label: 'Nota' }, { id: 'pelunasan', label: 'Pelunasan' }, { id: 'kirim', label: 'Kirim' }] },
-      { id: 'keuangan', label: 'Keuangan', icon: 'wallet', sub: [{ id: 'kas', label: 'Kas & Bank' }, { id: 'opex_supp', label: 'OPEX' }, { id: 'cashback_pay', label: 'Cashback' }] },
-      { id: 'bank_konten', label: 'Bank Konten', icon: 'megaphone', sub: [{ id: 'copy_wa', label: 'Teks Broadcast WA' }, { id: 'prompt_flow', label: 'Prompt Video Flow' }] },
-      { id: 'arsip', label: 'Arsip & Cadangan', icon: 'archive', sub: [] },
-      { id: 'pengaturan', label: 'Pengaturan', icon: 'settings', sub: [{ id: 'identitas', label: 'Logo & Identitas' }, { id: 'sistem', label: 'Periode & Koneksi' }] }
+      {
+        id: 'stok',
+        label: 'Stok Barang',
+        icon: '📦',
+        tabs: [
+          { id: 'posisi', label: 'Stok Gudang & Riwayat' },
+          { id: 'masuk', label: 'Input Masuk / Retur' },
+        ],
+      },
+      { id: 'katalog', label: 'Katalog Prodak', icon: '🍪', tabs: [] },
+      {
+        id: 'konsinyasi',
+        label: 'Konsinyasi',
+        icon: '🏪',
+        tabs: [
+          { id: 'toko', label: 'Daftar Toko' },
+          { id: 'opname', label: 'Opname & Tarik' },
+        ],
+      },
+      {
+        id: 'keuangan',
+        label: 'Keuangan',
+        icon: '💰',
+        tabs: [
+          { id: 'kas', label: 'Kas & Bank' },
+          { id: 'opex', label: 'OPEX' },
+          { id: 'cashback', label: 'Cashback' },
+        ],
+      },
+      {
+        id: 'konten',
+        label: 'Bank Konten',
+        icon: '📣',
+        tabs: [
+          { id: 'wa', label: 'Teks Broadcast WA' },
+          { id: 'flow', label: 'Prompt Video Flow' },
+        ],
+      },
+      { id: 'arsip', label: 'Arsip & Cadangan', icon: '🗄️', tabs: [] },
+      {
+        id: 'pengaturan',
+        label: 'Pengaturan',
+        icon: '⚙️',
+        tabs: [
+          { id: 'brand', label: 'Logo & Identitas' },
+          { id: 'periode', label: 'Periode & Koneksi' },
+        ],
+      },
     ];
 
-    // =========================================================================
-    // HELPER FUNCTIONS
-    // =========================================================================
-    function fmtRp(n) {
-      return 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
+    function buildSeedProduk() {
+      const names = [
+        'Classic Butter 250g', 'Classic Butter 500g', 'Choco Chip 250g', 'Choco Chip 500g',
+        'Almond Slice 250g', 'Almond Slice 500g', 'Cheese Parmesan 250g', 'Cheese Parmesan 500g',
+        'Matcha Butter 250g', 'Red Velvet 250g', 'Earl Grey 250g', 'Coffee Mocha 250g',
+        'Hazelnut Praline 300g', 'Pistachio Royal 300g', 'Lemon Zest 250g', 'Cranberry Oat 250g',
+        'Double Dark 300g', 'Cinnamon Roll 250g', 'Hampers Mini 3-Jar', 'Hampers Classic 6-Jar',
+        'Hampers Sultan 9-Jar', 'Toples Rombongan 1kg',
+      ];
+      return names.map((nama, i) => {
+        const sku = `PBC-${String(i + 1).padStart(2, '0')}`;
+        const hpp = 22000 + (i % 6) * 6000;
+        return {
+          sku,
+          kategori: i >= 18 ? 'Hampers' : i % 2 === 0 ? 'Classic' : 'Signature',
+          nama,
+          gramasi: nama.match(/\d+[g|kg]/i)?.[0] || '250g',
+          hargaReseller: hpp + 10000,
+          hargaEcer: hpp + 18000,
+          hpp,
+          stokMasuk: 120 + (i % 4) * 30,
+          cacat: i % 5 === 0 ? 3 : 0,
+          stokDititip: i % 3 === 0 ? 15 : 5,
+          fotoUrl: `https://placehold.co/320x200/FEF3C7/92400E?text=${encodeURIComponent(sku)}`,
+        };
+      });
     }
 
-    function uid(prefix) {
-      return `${prefix}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
-    }
-
-    function getProduct(id) {
-      return state.produk.find(p => p.id === id) || { id, nama: id, harga_ecer: 0, harga_semi: 0, harga_reseller: 0, hpp: 0 };
-    }
-
-    function getReseller(id) {
-      return state.reseller.find(r => r.id === id) || { id, nama: id, zona: 'dalam_kota', kontak: '-' };
-    }
-
-    function hitungStokProduk(produkId) {
-      const masuk = state.mutasi_stok.filter(m => m.produk_id === produkId && m.jenis === 'Stok_Masuk').reduce((a, b) => a + b.qty, 0);
-      const cacat = state.mutasi_stok.filter(m => m.produk_id === produkId && m.jenis === 'Cacat').reduce((a, b) => a + b.qty, 0);
-      const titip = state.mutasi_stok.filter(m => m.produk_id === produkId && m.jenis === 'Titip_Toko').reduce((a, b) => a + b.qty, 0);
-      const returToko = state.mutasi_stok.filter(m => m.produk_id === produkId && m.jenis === 'Retur_Toko').reduce((a, b) => a + b.qty, 0);
-      const terjualToko = state.mutasi_stok.filter(m => m.produk_id === produkId && m.jenis === 'Terjual_Toko').reduce((a, b) => a + b.qty, 0);
-      const terjual = state.mutasi_stok.filter(m => m.produk_id === produkId && m.jenis === 'Terjual').reduce((a, b) => a + b.qty, 0);
-      const returSupp = state.mutasi_stok.filter(m => m.produk_id === produkId && m.jenis === 'retur_supplier').reduce((a, b) => a + b.qty, 0);
-
-      const gudang = masuk - terjual - titip + returToko - returSupp;
-      const dititip = titip - terjualToko - returToko;
-      const poOpen = state.rekap_order.filter(o => o.status === 'terbuka').flatMap(o => o.items).filter(it => it.produk_id === produkId).reduce((a, b) => a + b.qty, 0);
-      const notaPending = state.nota.filter(n => n.status_kirim !== 'diambil_dikirim').flatMap(n => n.items).filter(it => it.produk_id === produkId).reduce((a, b) => a + b.qty, 0);
-      const terpesan = poOpen + notaPending;
-      return { masuk, cacat, gudang, dititip, terpesan, ready: gudang - terpesan };
-    }
-
-    function titipanRowTemplate() {
-      return `
-        <div class="ttp-item-row grid grid-cols-12 gap-2 items-center">
-          <div class="col-span-8">
-            <select class="ttp-sku w-full p-2.5 rounded-xl border bg-transparent text-xs" style="border-color: var(--border-subtle);">
-              ${state.produk.map(p => `<option value="${p.id}">${p.nama} (Gudang: ${hitungStokProduk(p.id).gudang})</option>`).join('')}
-            </select>
-          </div>
-          <div class="col-span-3">
-            <input type="number" min="1" value="5" class="ttp-qty w-full p-2.5 rounded-xl border bg-transparent font-mono text-xs" style="border-color: var(--border-subtle);" />
-          </div>
-          <div class="col-span-1 text-right">
-            <button type="button" onclick="this.closest('.ttp-item-row').remove()" class="p-2 rounded-lg text-red-600 hover:bg-red-50">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    function logAudit(aksi, detail) {
-      state.audit.unshift({ waktu: new Date().toISOString().slice(0, 16).replace('T', ' '), aksi, detail });
-    }
-
-    function toast(msg, isError = false) {
-      const wrap = document.getElementById('toastWrap');
-      const el = document.createElement('div');
-      el.className = `px-4 py-3 rounded-xl text-xs font-semibold shadow-lg text-white ${isError ? 'bg-red-700' : 'bg-teal-800'}`;
-      el.textContent = msg;
-      wrap.appendChild(el);
-      setTimeout(() => el.remove(), 3500);
-    }
-
-    function showModal(html) {
-      const overlay = document.getElementById('modalOverlay');
-      document.getElementById('modalBox').innerHTML = html;
-      overlay.classList.remove('hidden');
-      overlay.classList.add('flex');
-      lucide.createIcons();
-    }
-
-    window.closeModal = function() {
-      const overlay = document.getElementById('modalOverlay');
-      overlay.classList.add('hidden');
-      overlay.classList.remove('flex');
-    };
-
-    window.toggleMobileDrawer = function(open) {
-      document.getElementById('mobileDrawer').classList.toggle('hidden', !open);
-    };
-
-    // =========================================================================
-    // NAVIGASI & RENDER UTAMA
-    // =========================================================================
-    function renderNavs() {
-      const buildLinks = (isMobile) => MENUS.map(m => `
-        <button onclick="navigate('${m.id}'); ${isMobile ? 'toggleMobileDrawer(false);' : ''}"
-          class="nav-item w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-xs font-semibold text-left transition hover:bg-teal-700/10 ${state.currentMenu === m.id ? 'active' : ''}">
-          <i data-lucide="${m.icon}" class="w-4 h-4 shrink-0"></i>
-          <span class="truncate">${m.label}</span>
-        </button>
-      `).join('');
-      const sNav = document.getElementById('sidebarNav');
-      const mNav = document.getElementById('mobileNav');
-      if (sNav) sNav.innerHTML = buildLinks(false);
-      if (mNav) mNav.innerHTML = buildLinks(true);
-    }
-
-    function navigate(menuId, subId = '') {
-      const menuObj = MENUS.find(m => m.id === menuId) || MENUS[0];
-      state.currentMenu = menuObj.id;
-      state.currentSub = subId || (menuObj.sub[0] ? menuObj.sub[0].id : '');
-      const titleEl = document.getElementById('pageTitle');
-      if (titleEl) titleEl.textContent = menuObj.label;
-
-      const subBar = document.getElementById('subMenuBar');
-      if (subBar) {
-        if (menuObj.sub.length > 0) {
-          subBar.innerHTML = menuObj.sub.map(s => `
-            <button onclick="navigate('${menuObj.id}', '${s.id}')"
-              class="sub-tab px-4 py-1.5 rounded-full text-xs font-semibold border transition ${state.currentSub === s.id ? 'active border-transparent' : 'bg-transparent'}"
-              style="border-color: var(--border-subtle);">${s.label}</button>
-          `).join('');
-        } else {
-          subBar.innerHTML = '';
-        }
-      }
-
-      renderNavs();
-      renderPage();
-    }
-    window.navigate = navigate;
-
-    function renderPage() {
-      const main = document.getElementById('mainContent');
-      if (!main) return;
-      const menu = state.currentMenu;
-      const sub = state.currentSub;
-      switch (menu) {
-        case 'dashboard': main.innerHTML = viewDashboard(); break;
-        case 'rekap_order': main.innerHTML = sub === 'konversi' ? viewRekapKonversi() : viewRekapAntrian(); break;
-        case 'mitra': main.innerHTML = sub === 'cashback' ? viewMitraCashback() : viewMitraReseller(); break;
-        case 'stok': main.innerHTML = sub === 'posisi' ? viewStokPosisi() : viewStokMasukRetur(); break;
-        case 'katalog': main.innerHTML = viewKatalog(); break;
-        case 'konsinyasi': main.innerHTML = sub === 'opname' ? viewKonsinyasiOpname() : viewKonsinyasiTitipan(); break;
-        case 'pos_nota':
-          if (sub === 'pelunasan') main.innerHTML = viewPosPelunasan();
-          else if (sub === 'kirim') main.innerHTML = viewPosKirim();
-          else main.innerHTML = viewPosKasir();
-          break;
-        case 'keuangan':
-          if (sub === 'opex_supp') main.innerHTML = viewKeuanganOpex();
-          else if (sub === 'cashback_pay') main.innerHTML = viewKeuanganCashback();
-          else main.innerHTML = viewKeuanganKas();
-          break;
-        case 'bank_konten': main.innerHTML = sub === 'prompt_flow' ? viewKontenPromptFlow() : viewKontenCopyWA(); break;
-        case 'arsip': main.innerHTML = viewArsip(); break;
-        case 'pengaturan': main.innerHTML = sub === 'sistem' ? viewPengaturanSistem() : viewPengaturanIdentitas(); break;
-        default: main.innerHTML = viewDashboard();
-      }
-      lucide.createIcons();
-    }
-
-    function viewPosKirim() {
-      const pending = state.nota.filter(n => n.status_kirim !== 'diambil_dikirim');
-      return `
-        <div class="glass-card p-5 space-y-3">
-          <h3 class="font-bold text-sm">Pengiriman &amp; Serah Terima (Hard-Block Luar Kota)</h3>
-          ${pending.length === 0 ? `<p class="text-xs" style="color: var(--text-muted);">Semua nota sudah dikirim / diambil.</p>` : pending.map(n => {
-            const blocked = n.zona_snapshot === 'luar_kota' && n.status_bayar !== 'lunas';
-            return `
-              <div class="p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3" style="border-color: var(--border-subtle);">
-                <div>
-                  <div class="font-mono text-xs font-bold">${n.id} — ${getReseller(n.reseller_id).nama}</div>
-                  <div class="text-xs mt-0.5" style="color: var(--text-muted);">Zona: <strong>${n.zona_snapshot}</strong> • Status Bayar: <strong>${n.status_bayar}</strong></div>
-                  ${blocked ? `<div class="text-[11px] font-semibold text-red-600 mt-1">⚠ DIBLOKIR: Luar Kota wajib LUNAS sebelum dikirim.</div>` : ''}
-                </div>
-                <button onclick="kirimNota('${n.id}')" class="px-3.5 py-2 rounded-xl text-white text-xs font-semibold ${blocked ? 'bg-red-700 hover:bg-red-800' : 'bg-teal-700 hover:bg-teal-800'}">
-                  ${blocked ? 'Terkunci (Belum Lunas)' : 'Tandai Diambil / Dikirim'}
-                </button>
-              </div>
-            `;
-          }).join('')}
-        </div>
-      `;
-    }
-
-    // =========================================================================
-    // MENU 1: DASHBOARD EKSEKUTIF
-    // =========================================================================
-    function viewDashboard() {
-      const totalKas = state.akun_kas.reduce((a, b) => a + b.saldo, 0);
-      const totalGudang = state.produk.reduce((a, p) => a + hitungStokProduk(p.id).gudang, 0);
-      const totalReady = state.produk.reduce((a, p) => a + hitungStokProduk(p.id).ready, 0);
-      const totalDititip = state.produk.reduce((a, p) => a + hitungStokProduk(p.id).dititip, 0);
-      const luarKotaPending = state.nota.filter(n => n.zona_snapshot === 'luar_kota' && n.status_bayar !== 'lunas').length;
-
-      return `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="glass-card p-5">
-            <div class="text-xs font-semibold" style="color: var(--text-muted);">Total Saldo Kas &amp; Bank</div>
-            <div class="font-mono font-extrabold text-2xl mt-1 text-teal-700">${fmtRp(totalKas)}</div>
-          </div>
-          <div class="glass-card p-5">
-            <div class="text-xs font-semibold" style="color: var(--text-muted);">Stok Gudang / Ready</div>
-            <div class="font-mono font-extrabold text-2xl mt-1">${totalGudang} <span class="text-sm font-semibold text-emerald-700">/ ${totalReady} pcs</span></div>
-          </div>
-          <div class="glass-card p-5">
-            <div class="text-xs font-semibold" style="color: var(--text-muted);">Stok Dititip Konsinyasi</div>
-            <div class="font-mono font-extrabold text-2xl mt-1 text-amber-600">${totalDititip} pcs</div>
-          </div>
-          <div class="glass-card p-5">
-            <div class="text-xs font-semibold" style="color: var(--text-muted);">Blokir Luar Kota Belum Lunas</div>
-            <div class="font-mono font-extrabold text-2xl mt-1 text-red-600">${luarKotaPending} nota</div>
-          </div>
-        </div>
-
-        <div class="glass-card p-5 overflow-x-auto">
-          <h3 class="font-bold text-sm mb-3">Rekonsiliasi Audit Multi-Periode (2024–2026)</h3>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">Periode</th><th class="py-2 text-right">Masuk</th><th class="py-2 text-right">Terjual</th><th class="py-2 text-right">Omzet Bersih</th><th class="py-2 text-right">Laba Kotor</th><th class="py-2 text-right">OPEX</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${state.arsip.map(a => `
-                <tr class="border-b" style="border-color: var(--border-subtle);">
-                  <td class="py-2 font-mono font-bold">${a.periode}</td>
-                  <td class="py-2 text-right font-mono">${a.masuk}</td>
-                  <td class="py-2 text-right font-mono">${a.terjual}</td>
-                  <td class="py-2 text-right font-mono font-bold">${fmtRp(a.omzet)}</td>
-                  <td class="py-2 text-right font-mono text-emerald-700 font-bold">${fmtRp(a.laba_kotor)}</td>
-                  <td class="py-2 text-right font-mono text-amber-600">${a.opex === null ? 'Belum dicatat' : fmtRp(a.opex)}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    // =========================================================================
-    // MENU 2: REKAP ORDER (MULTI-VARIAN, QUICK PASTE WA & KONVERSI PARSIAL)
-    // =========================================================================
-    function poRowTemplate(sku = '', qty = 1) {
-      return `
-        <div class="po-item-row grid grid-cols-12 gap-2 items-center">
-          <div class="col-span-8">
-            <select class="po-sku w-full p-2.5 rounded-xl border bg-transparent text-xs" style="border-color: var(--border-subtle);">
-              ${state.produk.map(p => `<option value="${p.id}" ${p.id === sku ? 'selected' : ''}>${p.nama} (Ready: ${hitungStokProduk(p.id).ready})</option>`).join('')}
-            </select>
-          </div>
-          <div class="col-span-3">
-            <input type="number" min="1" value="${qty}" class="po-qty w-full p-2.5 rounded-xl border bg-transparent font-mono text-xs" style="border-color: var(--border-subtle);" />
-          </div>
-          <div class="col-span-1 text-right">
-            <button type="button" onclick="this.closest('.po-item-row').remove()" class="p-2 rounded-lg text-red-600 hover:bg-red-50">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    window.addPoRow = function() {
-      document.getElementById('poRowsWrap').insertAdjacentHTML('beforeend', poRowTemplate());
-      lucide.createIcons();
-    };
-
-    window.parseWaToPoRows = function() {
-      const raw = (document.getElementById('waPoRaw').value || '').trim();
-      if (!raw) return toast('Tempel teks pesanan WA terlebih dahulu!', true);
-
-      const aliases = {
-        'ht': 'hardtop super',
-        'hardtop': 'hardtop super',
-        'pkt': 'paket lebaran',
-        'paket': 'paket lebaran',
-        'eclusif': 'exclusif',
-        'eks': 'exclusif',
-        'exc': 'exclusif',
-        'tabung': 'nastar bulat tabung'
+    function createInitialState() {
+      return {
+        isPreview: true,
+        periode: '2027',
+        activeMenu: 'dashboard',
+        activeTab: {},
+        brand: {
+          nama: 'janbo_btg',
+          tagline: 'Purnama Butter Cookies Hub',
+          logoUrl: 'https://placehold.co/44x44/0F172A/F59E0B?text=JB',
+          bannerUrl: '',
+        },
+        periodeParams: {
+          '2027': { ambangPcs: 35, nominalCashback: 50000, tarifPacking: 3000, ongkirLokal: 5000, targetTutup: 1000 },
+          '2026': { ambangPcs: 35, nominalCashback: 50000, tarifPacking: 3000, ongkirLokal: 5000, targetTutup: 900 },
+          '2025': { ambangPcs: 35, nominalCashback: 45000, tarifPacking: 2500, ongkirLokal: 5000, targetTutup: 750 },
+          '2024': { ambangPcs: 35, nominalCashback: 40000, tarifPacking: 2500, ongkirLokal: 5000, targetTutup: 600 },
+        },
+        supabase: { url: '', anonKey: '', accessToken: '', userEmail: '' },
+        produk: buildSeedProduk(),
+        mutasiStok: [
+          { id: 'MT-001', tanggal: '2027-01-10', sku: 'PBC-01', jenis: 'Stok_Masuk', qty: 150, supplier: 'PT Purnama Bakery', suratJalan: 'SJ-2027-01', catatan: 'Batch awal musim' },
+          { id: 'MT-002', tanggal: '2027-01-12', sku: 'PBC-01', jenis: 'Cacat', qty: 3, supplier: 'PT Purnama Bakery', suratJalan: 'SJ-2027-01', catatan: 'Toples retak QC' },
+        ],
+        reseller: [
+          { kode: 'RS-01', nama: 'Dapur Ayu Batang', kontak: '0812-3456-7890', alamat: 'Jl. Ahmad Yani No. 12, Batang', zona: 'dalam_kota', dropship: false, cashbackStatus: 'terverifikasi' },
+          { kode: 'RS-02', nama: 'Toko Berkah Semarang', kontak: '0856-7890-1234', alamat: 'Jl. Pemuda No. 88, Semarang', zona: 'luar_kota', dropship: true, cashbackStatus: 'terhitung' },
+        ],
+        pos: [
+          {
+            id: 'PO-2027-01',
+            periode: '2027',
+            resellerKode: 'RS-01',
+            resellerNama: 'Dapur Ayu Batang',
+            zona: 'dalam_kota',
+            status: 'terbuka',
+            items: [
+              { sku: 'PBC-01', qty: 40, harga: 32000, status: 'ready' },
+              { sku: 'PBC-03', qty: 20, harga: 34000, status: 'ready' },
+            ],
+          },
+          {
+            id: 'PO-2027-02',
+            periode: '2027',
+            resellerKode: 'RS-02',
+            resellerNama: 'Toko Berkah Semarang',
+            zona: 'luar_kota',
+            status: 'terbuka',
+            items: [
+              { sku: 'PBC-02', qty: 60, harga: 55000, status: 'ready' },
+              { sku: 'PBC-20', qty: 25, harga: 135000, status: 'menunggu_kloter' },
+            ],
+          },
+        ],
+        notas: [
+          {
+            id: 'INV-2027-001',
+            periode: '2027',
+            tanggal: '2027-01-15',
+            pelanggan: 'Dapur Ayu Batang',
+            resellerKode: 'RS-01',
+            zona: 'dalam_kota',
+            total: 1280000,
+            dibayar: 1280000,
+            statusBayar: 'lunas',
+            statusKirim: 'terkirim',
+            items: [{ sku: 'PBC-01', nama: 'Classic Butter 250g', qty: 40, harga: 32000 }],
+          },
+          {
+            id: 'INV-2027-002',
+            periode: '2027',
+            tanggal: '2027-01-18',
+            pelanggan: 'Toko Berkah Semarang',
+            resellerKode: 'RS-02',
+            zona: 'luar_kota',
+            total: 1650000,
+            dibayar: 600000,
+            statusBayar: 'dp',
+            statusKirim: 'menunggu_kirim',
+            items: [{ sku: 'PBC-02', nama: 'Classic Butter 500g', qty: 30, harga: 55000 }],
+          },
+        ],
+        tokoKonsinyasi: [
+          { id: 'TK-01', nama: 'Minimarket Limpung Jaya', alamat: 'Jl. Raya Limpung', status: 'aktif', setoran: 450000, items: [{ sku: 'PBC-01', dititip: 20, laku: 14, retur: 1 }] },
+        ],
+        akunKas: [
+          { id: 'KAS-TUNAI', nama: 'Kas Tunai Gudang', saldo: 4250000 },
+          { id: 'BANK-BCA', nama: 'Bank BCA Operasional', saldo: 12800000 },
+        ],
+        bukuKas: [
+          { id: 'BK-01', tanggal: '2027-01-15', akunId: 'BANK-BCA', tipe: 'masuk', kategori: 'Pelunasan Nota', nominal: 1280000, catatan: 'INV-2027-001' },
+          { id: 'BK-02', tanggal: '2027-01-18', akunId: 'KAS-TUNAI', tipe: 'masuk', kategori: 'DP Nota', nominal: 600000, catatan: 'INV-2027-002' },
+        ],
+        opex: [
+          { id: 'OPX-01', periode: '2027', tanggal: '2027-01-14', akunId: 'KAS-TUNAI', kategori: 'Packing & Bubblewrap', nominal: 240000, catatan: 'Stok kardus hampers' },
+        ],
+        pembayaranSupplier: [],
+        konten: [
+          { id: 'KT-01', tipe: 'wa', judul: 'Promo Pre-Order Lebaran', isi: 'Halo Kak! Batch baru Purnama Butter Cookies sudah buka PO. Amankan kuota hampers sebelum habis.' },
+        ],
+        arsipMultiPeriode: [
+          { periode: '2026', omzet: 84500000, opex: 9200000, terjual: 1920, status: 'Terkunci' },
+          { periode: '2025', omzet: 61200000, opex: 7100000, terjual: 1480, status: 'Terkunci' },
+          { periode: '2024', omzet: 42800000, opex: null, terjual: 1050, status: 'Arsip' },
+        ],
+        tutupMusimSnapshot: null,
+        auditTrail: [
+          { waktu: '2027-01-15 09:00', aksi: 'Seed awal aplikasi janbo_btg dimuat' },
+        ],
       };
-
-      const itemRegex = /([a-zA-Z][a-zA-Z\s0-9]*?)\s*[:=\-]\s*(\d+)\s*(?:pcs|pc|toples|box|bh|biji)?/gi;
-      const matches = [...raw.matchAll(itemRegex)];
-      if (matches.length === 0) return toast('Format tidak terbaca. Contoh: hardtop : 5pcs pkt 6 : 7', true);
-
-      const wrap = document.getElementById('poRowsWrap');
-      wrap.innerHTML = '';
-      matches.forEach(m => {
-        let nameKey = m[1].trim().toLowerCase();
-        const qty = Math.max(1, Number(m[2]) || 1);
-        Object.keys(aliases).forEach(k => {
-          if (nameKey.includes(k)) nameKey = nameKey.replace(k, aliases[k]);
-        });
-        const numMatch = nameKey.match(/\b(4|6)\b/);
-        let found = state.produk.find(p => {
-          const pn = p.nama.toLowerCase();
-          if (nameKey.includes('exclusif') && pn.includes('exclusif') && (!numMatch || pn.includes(numMatch[1]))) return true;
-          if (nameKey.includes('lebaran') && pn.includes('lebaran') && (!numMatch || pn.includes(numMatch[1]))) return true;
-          if (nameKey.includes('hardtop') && pn.includes('hardtop')) return true;
-          return pn.includes(nameKey) || nameKey.includes(pn);
-        }) || state.produk[0];
-        wrap.insertAdjacentHTML('beforeend', poRowTemplate(found.id, qty));
-      });
-      lucide.createIcons();
-      toast(`${matches.length} baris pesanan berhasil diurai dari chat WA!`);
-    };
-
-    function viewRekapAntrian() {
-      return `
-        <div class="glass-card p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-sm">Daftar Pesanan PO Terbuka (Cicilan Multi-Varian)</h3>
-              <p class="text-xs" style="color: var(--text-muted);">${state.rekap_order.filter(o => o.status === 'terbuka').length} PO terbuka</p>
-            </div>
-            <button onclick="openAddPoModal()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">+ Tambah Pesanan / Cicilan PO</button>
-          </div>
-          ${state.rekap_order.map(o => `
-            <div class="p-4 rounded-xl border space-y-2" style="border-color: var(--border-subtle);">
-              <div class="flex justify-between items-center">
-                <span class="font-mono text-xs font-bold text-teal-700">${o.id} — ${getReseller(o.reseller_id).nama}</span>
-                <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">${o.status}</span>
-              </div>
-              <div class="text-xs space-y-1">
-                ${o.items.map(it => `<div class="flex justify-between"><span>${getProduct(it.produk_id).nama}</span><span class="font-mono">${it.qty} pcs • ${it.status_alokasi}</span></div>`).join('')}
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      `;
     }
 
-    window.openAddPoModal = function() {
-      showModal(`
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="font-bold text-base">Tambah Pesanan / Cicilan PO</h3>
-          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg border" style="border-color: var(--border-subtle);"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <form onsubmit="submitAddPo(event)" class="space-y-4 text-xs">
-          <div>
-            <label class="block font-semibold mb-1">Pilih Reseller</label>
-            <select id="poReseller" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-              ${state.reseller.map(r => `<option value="${r.id}">${r.nama} (${r.zona})</option>`).join('')}
-            </select>
-          </div>
-          <div class="p-3 rounded-xl border space-y-2" style="border-color: var(--border-subtle);">
-            <label class="block font-semibold">Quick Paste Parser dari Chat WA (Opsional)</label>
-            <textarea id="waPoRaw" rows="2" placeholder="Contoh: hardtop : 5pcs pkt 6 : 7 eclusif 4 : 7" class="w-full p-2 rounded-lg border bg-transparent font-mono" style="border-color: var(--border-subtle);"></textarea>
-            <button type="button" onclick="parseWaToPoRows()" class="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold">Urai ke Baris Varian</button>
-          </div>
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <label class="font-semibold">Daftar Varian Pesanan</label>
-              <button type="button" onclick="addPoRow()" class="px-3 py-1 rounded-lg bg-teal-50 text-teal-700 font-semibold border border-teal-200">+ Baris Varian</button>
-            </div>
-            <div id="poRowsWrap" class="space-y-2">${poRowTemplate()}</div>
-          </div>
-          <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-semibold" style="border-color: var(--border-subtle);">Batal</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan Semua Pesanan</button>
-          </div>
-        </form>
-      `);
-    };
+    let state = loadState();
+    let charts = {};
+    let katalogFilter = { kategori: 'Semua', query: '', view: 'grid' };
 
-    window.submitAddPo = function(e) {
-      e.preventDefault();
-      const reseller_id = document.getElementById('poReseller').value;
-      const rows = [...document.querySelectorAll('#poRowsWrap .po-item-row')];
-      if (rows.length === 0) return toast('Tambahkan minimal 1 varian!', true);
-      let po = state.rekap_order.find(o => o.reseller_id === reseller_id && o.status === 'terbuka');
-      if (!po) {
-        po = { id: 'PO-' + (state.rekap_order.length + 1).toString().padStart(3, '0'), reseller_id, status: 'terbuka', items: [] };
-        state.rekap_order.unshift(po);
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return createInitialState();
+        const parsed = JSON.parse(raw);
+        return {
+          ...createInitialState(),
+          ...parsed,
+          brand: { ...createInitialState().brand, ...(parsed.brand || {}) },
+          supabase: { ...createInitialState().supabase, ...(parsed.supabase || {}) },
+        };
+      } catch {
+        return createInitialState();
       }
-      rows.forEach(row => {
-        const produk_id = row.querySelector('.po-sku').value;
-        const qty = Math.max(1, Number(row.querySelector('.po-qty').value) || 1);
-        const ready = hitungStokProduk(produk_id).ready;
-        po.items.push({ produk_id, qty, status_alokasi: qty > ready ? 'menunggu_kloter' : 'terpenuhi' });
-      });
-      logAudit('PO_ADD', `${rows.length} varian ditambahkan ke ${po.id}`);
-      toast(`${rows.length} baris pesanan disimpan ke ${po.id}!`);
-      closeModal();
-      renderPage();
-    };
-
-    function viewRekapKonversi() {
-      const openPos = state.rekap_order.filter(o => o.status === 'terbuka' && o.items.length > 0);
-      return `
-        <div class="glass-card p-5 space-y-4 text-xs">
-          <h3 class="font-bold text-sm">Konversi Parsial / Penuh PO &rarr; Nota</h3>
-          ${openPos.length === 0 ? `<p style="color: var(--text-muted);">Tidak ada PO terbuka.</p>` : openPos.map(o => `
-            <form onsubmit="konversiPoKeNota(event, '${o.id}')" class="p-4 rounded-xl border space-y-3" style="border-color: var(--border-subtle);">
-              <div class="font-mono font-bold text-teal-700">${o.id} — ${getReseller(o.reseller_id).nama}</div>
-              <div class="space-y-1.5">
-                ${o.items.map((it, idx) => `
-                  <label class="flex items-center justify-between p-2 rounded-lg border cursor-pointer" style="border-color: var(--border-subtle);">
-                    <span class="flex items-center gap-2"><input type="checkbox" name="poIdx" value="${idx}" checked /> ${getProduct(it.produk_id).nama}</span>
-                    <span class="font-mono">${it.qty} pcs (${it.status_alokasi})</span>
-                  </label>
-                `).join('')}
-              </div>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Konversi Item Terpilih Jadi Nota</button>
-            </form>
-          `).join('')}
-        </div>
-      `;
     }
 
-    window.konversiPoKeNota = function(e, poId) {
-      e.preventDefault();
-      const po = state.rekap_order.find(o => o.id === poId);
-      if (!po) return;
-      const checked = [...e.target.querySelectorAll('input[name="poIdx"]:checked')].map(el => Number(el.value));
-      if (checked.length === 0) return toast('Pilih minimal 1 varian!', true);
-      const selected = checked.map(i => po.items[i]);
-      po.items = po.items.filter((_, i) => !checked.includes(i));
-      if (po.items.length === 0) po.status = 'dinota';
-      const rsl = getReseller(po.reseller_id);
-      const totalQty = selected.reduce((a, b) => a + b.qty, 0);
-      const items = selected.map(it => {
-        const p = getProduct(it.produk_id);
-        const harga = totalQty >= 10 ? p.harga_reseller : p.harga_ecer;
-        return { produk_id: it.produk_id, qty: it.qty, harga };
-      });
-      const total = items.reduce((a, b) => a + (b.qty * b.harga), 0);
-      const notaId = 'NTA-2027-' + (state.nota.length + 1).toString().padStart(3, '0');
-      state.nota.unshift({ id: notaId, reseller_id: po.reseller_id, zona_snapshot: rsl.zona, status_bayar: 'belum_bayar', status_kirim: 'belum_dikirim', total, dibayar: 0, items });
-      logAudit('PO_TO_NOTA', `${po.id} dikonversi sebagian/penuh ke ${notaId}`);
-      toast(`Berhasil membuat ${notaId} (${fmtRp(total)})!`);
-      navigate('pos_nota', 'kasir');
-    };
-
-    // =========================================================================
-    // MENU 3: MITRA RESELLER
-    // =========================================================================
-    function viewMitraReseller() {
-      return `
-        <div class="glass-card p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-sm">Data Induk Reseller &amp; Mitra</h3>
-              <p class="text-xs" style="color: var(--text-muted);">${state.reseller.length} mitra terdaftar</p>
-            </div>
-            <button onclick="openAddResellerModal()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">+ Tambah Reseller Baru</button>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            ${state.reseller.map(r => `
-              <div class="p-4 rounded-xl border space-y-1.5 text-xs" style="border-color: var(--border-subtle);">
-                <div class="flex justify-between items-center">
-                  <span class="font-mono font-bold text-teal-700">${r.kode || r.id}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${r.zona === 'luar_kota' ? 'bg-red-100 text-red-800' : 'bg-emerald-100 text-emerald-800'}">${r.zona}</span>
-                </div>
-                <div class="font-bold text-sm">${r.nama}</div>
-                <div class="font-mono" style="color: var(--text-muted);">${r.kontak}</div>
-                <div style="color: var(--text-muted);">${r.alamat}</div>
-              </div>
-            `).join('')}
-          </div>
-        </div>
-      `;
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch {
+        showToast('Gagal menyimpan ke localStorage', 'error');
+      }
     }
 
-    function viewMitraCashback() {
-      const { ambang_cashback_pcs, nominal_cashback } = state.periodeParams;
-      return `
-        <div class="glass-card p-5 overflow-x-auto">
-          <h3 class="font-bold text-sm mb-3">Akumulasi Poin &amp; Cashback Reseller (${ambang_cashback_pcs} pcs = ${fmtRp(nominal_cashback)})</h3>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">Reseller</th><th class="py-2 text-right">Pcs Eligible</th><th class="py-2 text-right">Blok</th><th class="py-2 text-right">Est. Cashback</th>
-              </tr>
+    function formatRp(n) {
+      return 'Rp ' + Number(n || 0).toLocaleString('id-ID');
+    }
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toastContainer');
+      const item = document.createElement('div');
+      const cls = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : type === 'success'
+          ? 'bg-emerald-600 text-white'
+          : 'bg-slate-900 text-white dark:bg-white dark:text-slate-900';
+      item.className = `${cls} px-4 py-2.5 rounded-xl text-xs font-semibold shadow-lg`;
+      item.textContent = msg;
+      box.appendChild(item);
+      setTimeout(() => item.remove(), 3000);
+    }
+
+    function addAudit(aksi) {
+      state.auditTrail.unshift({ waktu: new Date().toLocaleString('id-ID'), aksi });
+      state.auditTrail = state.auditTrail.slice(0, 100);
+    }
+
+    function toggleTheme() {
+      const run = () => document.documentElement.classList.toggle('dark');
+      if (document.startViewTransition) {
+        document.startViewTransition(run);
+      } else {
+        run();
+      }
+    }
+
+    function openModal(title, bodyHtml, maxClass = 'max-w-2xl') {
+      const card = document.getElementById('modalCard');
+      card.className = `glass w-full ${maxClass} rounded-2xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl`;
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.classList.remove('hidden');
+      backdrop.classList.add('flex');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.classList.add('hidden');
+      backdrop.classList.remove('flex');
+    }
+
+    function setMenu(menuId, tabId = null) {
+      if (menuId === 'pos_nota') {
+        menuId = 'rekap_order';
+        tabId = tabId || 'nota';
+      }
+      state.activeMenu = menuId;
+      const cfg = MENU_CONFIG.find(m => m.id === menuId) || MENU_CONFIG[0];
+      if (tabId) {
+        state.activeTab[menuId] = tabId;
+      } else if (cfg.tabs.length && !state.activeTab[menuId]) {
+        state.activeTab[menuId] = cfg.tabs[0].id;
+      }
+      saveState();
+      render();
+    }
+
+    function changePeriode(val) {
+      state.periode = val;
+      saveState();
+      render();
+    }
+
+    function getStokPosisi(sku) {
+      const p = state.produk.find(x => x.sku === sku);
+      if (!p) return { masuk: 0, cacat: 0, gudang: 0, dititip: 0, terpesan: 0, ready: 0 };
+      const masuk = Number(p.stokMasuk || 0);
+      const cacat = Number(p.cacat || 0);
+      const dititip = Number(p.stokDititip || 0);
+      const gudang = Math.max(0, masuk - cacat - dititip);
+      let terpesan = 0;
+      state.pos.filter(po => po.status === 'terbuka').forEach(po => {
+        po.items.forEach(it => {
+          if (it.sku === sku) terpesan += Number(it.qty || 0);
+        });
+      });
+      const ready = Math.max(0, gudang - terpesan);
+      return { masuk, cacat, gudang, dititip, terpesan, ready };
+    }
+
+    function renderNav() {
+      const desktop = document.getElementById('desktopNav');
+      const mobile = document.getElementById('mobileNav');
+      desktop.innerHTML = MENU_CONFIG.map(m => {
+        const active = state.activeMenu === m.id;
+        return `<button type="button" onclick="setMenu('${m.id}')" class="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left font-semibold transition ${active ? 'bg-butter text-white shadow-sm' : 'hover:bg-slate-200/60 dark:hover:bg-white/10'}">
+          <span>${m.icon}</span><span class="truncate">${m.label}</span>
+        </button>`;
+      }).join('');
+
+      const quickMobile = MENU_CONFIG.slice(0, 5);
+      mobile.innerHTML = quickMobile.map(m => {
+        const active = state.activeMenu === m.id;
+        return `<button type="button" onclick="setMenu('${m.id}')" class="flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg ${active ? 'text-butter font-bold' : 'text-slate-500 dark:text-slate-400'}">
+          <span class="text-base">${m.icon}</span><span>${m.label.split(' ')[0]}</span>
+        </button>`;
+      }).join('');
+    }
+
+    function renderBrandHeader() {
+      document.getElementById('brandNameText').textContent = state.brand.nama || 'janbo_btg';
+      document.getElementById('brandTaglineText').textContent = state.brand.tagline || 'Purnama Butter Cookies Hub';
+      if (state.brand.logoUrl) {
+        document.getElementById('brandLogoImg').src = state.brand.logoUrl;
+        document.getElementById('mobileLogoImg').src = state.brand.logoUrl;
+      }
+      document.getElementById('modeBanner').textContent = state.isPreview
+        ? 'Mode Uji Coba Lokal (IS_PREVIEW = true) · Data simulasi 22 SKU'
+        : `Mode Produksi · ${state.supabase.userEmail || 'Belum login Supabase Auth'}`;
+      document.getElementById('roleBadge').textContent = `owner · ${state.isPreview ? 'preview' : 'live'}`;
+      document.getElementById('periodeSelect').value = state.periode;
+    }
+
+    function renderSubTabs(menuCfg) {
+      const bar = document.getElementById('subTabsBar');
+      if (!menuCfg.tabs.length) {
+        bar.innerHTML = '';
+        return;
+      }
+      const current = state.activeTab[menuCfg.id] || menuCfg.tabs[0].id;
+      bar.innerHTML = menuCfg.tabs.map(t => {
+        const active = current === t.id;
+        return `<button type="button" onclick="setMenu('${menuCfg.id}', '${t.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-navy text-white dark:bg-butter dark:text-white' : 'glass hover:opacity-90'}">${t.label}</button>`;
+      }).join('');
+    }
+
+    function render() {
+      renderBrandHeader();
+      renderNav();
+      const menuCfg = MENU_CONFIG.find(m => m.id === state.activeMenu) || MENU_CONFIG[0];
+      document.getElementById('pageTitle').textContent = menuCfg.label;
+      renderSubTabs(menuCfg);
+
+      const main = document.getElementById('mainContent');
+      switch (menuCfg.id) {
+        case 'dashboard': renderDashboard(main); break;
+        case 'rekap_order': renderRekapOrder(main); break;
+        case 'reseller': renderReseller(main); break;
+        case 'stok': renderStok(main); break;
+        case 'katalog': renderKatalog(main); break;
+        case 'konsinyasi': renderKonsinyasi(main); break;
+        case 'keuangan': renderKeuangan(main); break;
+        case 'konten': renderKonten(main); break;
+        case 'arsip': renderArsip(main); break;
+        case 'pengaturan': renderPengaturan(main); break;
+      }
+    }
+
+    function renderDashboard(el) {
+      const notasPeriode = state.notas.filter(n => n.periode === state.periode);
+      const omzet = notasPeriode.reduce((s, n) => s + Number(n.total || 0), 0);
+      const totalGudang = state.produk.reduce((s, p) => s + getStokPosisi(p.sku).gudang, 0);
+      const totalDititip = state.produk.reduce((s, p) => s + getStokPosisi(p.sku).dititip, 0);
+      const totalReady = state.produk.reduce((s, p) => s + getStokPosisi(p.sku).ready, 0);
+      const antrian = state.pos.filter(po => po.status === 'terbuka').reduce((s, po) => s + po.items.filter(i => i.status === 'menunggu_kloter' || po.zona === 'luar_kota').length, 0);
+      const target = state.periodeParams[state.periode]?.targetTutup || 1000;
+      const terjual = notasPeriode.reduce((s, n) => s + n.items.reduce((a, b) => a + Number(b.qty || 0), 0), 0);
+      const pct = Math.min(100, Math.round((terjual / target) * 100));
+
+      el.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <div class="glass rounded-2xl p-4"><div class="text-xs text-slate-500">Omzet Bersih (${state.periode})</div><div class="text-xl font-extrabold font-mono mt-1">${formatRp(omzet)}</div></div>
+          <div class="glass rounded-2xl p-4"><div class="text-xs text-slate-500">Stok Gudang / Ready / Dititip</div><div class="text-xl font-extrabold font-mono mt-1">${totalGudang} / ${totalReady} / ${totalDititip}</div></div>
+          <div class="glass rounded-2xl p-4"><div class="text-xs text-slate-500">Antrian Prioritas</div><div class="text-xl font-extrabold font-mono mt-1 text-amber-600">${antrian} item</div></div>
+          <div class="glass rounded-2xl p-4"><div class="text-xs text-slate-500">Target Tutup Musim (H-10)</div><div class="text-xl font-extrabold font-mono mt-1">${pct}% <span class="text-xs font-normal">(${terjual}/${target})</span></div></div>
+        </div>
+
+        <div class="glass rounded-2xl p-4 flex flex-wrap gap-2">
+          <button type="button" onclick="setMenu('rekap_order','daftar')" class="px-3.5 py-2 rounded-xl bg-butter text-white text-xs font-bold">+ Rekap Order</button>
+          <button type="button" onclick="setMenu('stok','masuk')" class="px-3.5 py-2 rounded-xl bg-navy text-white text-xs font-bold">+ Stok Masuk</button>
+          <button type="button" onclick="setMenu('konsinyasi','opname')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-xs font-bold">Opname H-15</button>
+          <button type="button" onclick="setMenu('arsip')" class="px-3.5 py-2 rounded-xl bg-slate-200 dark:bg-white/10 text-xs font-bold">Cetak Laporan PDF 2 Halaman</button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="glass rounded-2xl p-4"><h3 class="text-sm font-bold mb-2">Stacked Stok vs Terjual</h3><canvas id="chartStock"></canvas></div>
+          <div class="glass rounded-2xl p-4"><h3 class="text-sm font-bold mb-2">Status Pembayaran Nota</h3><canvas id="chartPay"></canvas></div>
+          <div class="glass rounded-2xl p-4"><h3 class="text-sm font-bold mb-2">Gauge Capaian Musim</h3><canvas id="chartGauge"></canvas></div>
+        </div>
+
+        <div class="glass rounded-2xl p-4 overflow-x-auto">
+          <h3 class="text-sm font-bold mb-3">Rekonsiliasi Multi-Periode (2024–2026)</h3>
+          <table class="w-full text-xs text-left">
+            <thead class="border-b border-slate-200 dark:border-white/10 text-slate-500">
+              <tr><th class="py-2">Periode</th><th class="py-2">Omzet</th><th class="py-2">OPEX</th><th class="py-2">Pcs Terjual</th><th class="py-2">Status</th></tr>
             </thead>
             <tbody>
-              ${state.reseller.map(r => {
-                const blok = Math.floor((r.eligible_pcs || 0) / ambang_cashback_pcs);
-                return `<tr class="border-b" style="border-color: var(--border-subtle);"><td class="py-2 font-semibold">${r.nama}</td><td class="py-2 text-right font-mono">${r.eligible_pcs || 0}</td><td class="py-2 text-right font-mono">${blok}</td><td class="py-2 text-right font-mono font-bold text-emerald-700">${fmtRp(blok * nominal_cashback)}</td></tr>`;
-              }).join('')}
+              ${state.arsipMultiPeriode.map(r => `<tr class="border-b border-slate-100 dark:border-white/5">
+                <td class="py-2 font-mono font-bold">${r.periode}</td>
+                <td class="py-2 font-mono">${formatRp(r.omzet)}</td>
+                <td class="py-2 font-mono">${r.opex === null || r.opex === undefined ? '<span class="text-amber-600">Belum dicatat</span>' : formatRp(r.opex)}</td>
+                <td class="py-2 font-mono">${r.terjual}</td>
+                <td class="py-2">${r.status}</td>
+              </tr>`).join('')}
             </tbody>
           </table>
         </div>
       `;
+
+      renderDashboardCharts(totalGudang, totalDititip, terjual, notasPeriode, pct);
     }
 
-    window.openAddResellerModal = function() {
-      showModal(`
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="font-bold text-base">Tambah Reseller / Mitra Baru</h3>
-          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg border" style="border-color: var(--border-subtle);"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <form onsubmit="submitAddReseller(event)" class="space-y-3 text-xs">
-          <div><label class="block font-semibold mb-1">Nama Reseller</label><input id="rslNama" required class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          <div><label class="block font-semibold mb-1">Kontak / WA</label><input id="rslKontak" required placeholder="0812..." class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-          <div><label class="block font-semibold mb-1">Alamat Lengkap</label><input id="rslAlamat" required class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-semibold mb-1">Zona Pengiriman</label>
-              <select id="rslZona" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-                <option value="dalam_kota">Dalam Kota (Batang)</option>
-                <option value="luar_kota">Luar Kota (Wajib Lunas)</option>
-              </select>
-            </div>
-            <div><label class="block font-semibold mb-1">Status Dropship</label>
-              <select id="rslDrop" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-                <option value="0">Bukan Dropship</option>
-                <option value="1">Dropship</option>
-              </select>
-            </div>
-          </div>
-          <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-semibold" style="border-color: var(--border-subtle);">Batal</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan Reseller</button>
-          </div>
-        </form>
-      `);
-    };
+    function renderDashboardCharts(gudang, dititip, terjual, notasPeriode, pct) {
+      Object.values(charts).forEach(c => c?.destroy?.());
+      const c1 = document.getElementById('chartStock');
+      const c2 = document.getElementById('chartPay');
+      const c3 = document.getElementById('chartGauge');
+      if (!c1 || !c2 || !c3) return;
 
-    window.submitAddReseller = function(e) {
-      e.preventDefault();
-      const id = 'RSL-' + (state.reseller.length + 1).toString().padStart(2, '0');
-      const nama = document.getElementById('rslNama').value.trim();
-      const kontak = document.getElementById('rslKontak').value.trim();
-      const alamat = document.getElementById('rslAlamat').value.trim();
-      const zona = document.getElementById('rslZona').value;
-      const is_dropship = document.getElementById('rslDrop').value === '1';
-      state.reseller.push({ id, kode: id, nama, kontak, alamat, zona, is_dropship, eligible_pcs: 0 });
-      logAudit('RESELLER_ADD', `Mitra baru ditambahkan: ${id} — ${nama}`);
-      toast(`Reseller ${nama} berhasil ditambahkan!`);
-      closeModal();
-      renderPage();
-    };
-
-    // =========================================================================
-    // MENU 4: STOK BARANG (MULTI-VARIAN BATCH & POSISI STOK)
-    // =========================================================================
-    function stokRowTemplate() {
-      return `
-        <div class="stok-item-row grid grid-cols-12 gap-2 items-center">
-          <div class="col-span-8">
-            <select class="stok-sku w-full p-2.5 rounded-xl border bg-transparent text-xs" style="border-color: var(--border-subtle);">
-              ${state.produk.map(p => `<option value="${p.id}">${p.nama} (Gudang: ${hitungStokProduk(p.id).gudang})</option>`).join('')}
-            </select>
-          </div>
-          <div class="col-span-3">
-            <input type="number" min="1" value="10" class="stok-qty w-full p-2.5 rounded-xl border bg-transparent font-mono text-xs" style="border-color: var(--border-subtle);" />
-          </div>
-          <div class="col-span-1 text-right">
-            <button type="button" onclick="this.closest('.stok-item-row').remove()" class="p-2 rounded-lg text-red-600 hover:bg-red-50">
-              <i data-lucide="trash-2" class="w-4 h-4"></i>
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    window.addStokRow = function() {
-      const wrap = document.getElementById('stokRowsWrap');
-      wrap.insertAdjacentHTML('beforeend', stokRowTemplate());
-      lucide.createIcons();
-    };
-
-    function viewStokMasukRetur() {
-      return `
-        <div class="glass-card p-5 space-y-4 text-xs">
-          <div>
-            <h3 class="font-bold text-sm">Input Mutasi Barang Masuk / Cacat / Retur Supplier (Multi-Varian)</h3>
-            <p style="color: var(--text-muted);">Satu kali simpan untuk seluruh varian dalam satu surat jalan / batch pengiriman.</p>
-          </div>
-          <form onsubmit="submitMutasiBatch(event)" class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block font-semibold mb-1">Jenis Mutasi</label>
-                <select id="mutJenis" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-                  <option value="Stok_Masuk">Stok_Masuk (Terima dari Supplier)</option>
-                  <option value="Cacat">Cacat (Rusak / Klaim Supplier)</option>
-                  <option value="retur_supplier">retur_supplier (Retur Sisa H-10)</option>
-                </select>
-              </div>
-              <div>
-                <label class="block font-semibold mb-1">Keterangan / No. Batch</label>
-                <input id="mutKet" required placeholder="Mis. Drop batch #2 Supplier" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" />
-              </div>
-            </div>
-            <div>
-              <div class="flex items-center justify-between mb-2">
-                <label class="font-semibold">Daftar Varian Mutasi</label>
-                <button type="button" onclick="addStokRow()" class="px-3 py-1 rounded-lg bg-teal-50 text-teal-700 font-semibold border border-teal-200">+ Baris Varian</button>
-              </div>
-              <div id="stokRowsWrap" class="space-y-2">${stokRowTemplate()}${stokRowTemplate()}</div>
-            </div>
-            <div class="flex justify-end">
-              <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold">Simpan Semua Mutasi</button>
-            </div>
-          </form>
-        </div>
-      `;
-    }
-
-    window.submitMutasiBatch = function(e) {
-      e.preventDefault();
-      const jenis = document.getElementById('mutJenis').value;
-      const ket = document.getElementById('mutKet').value.trim();
-      const rows = [...document.querySelectorAll('#stokRowsWrap .stok-item-row')];
-      if (rows.length === 0) return toast('Tambahkan minimal 1 baris varian!', true);
-      const today = new Date().toISOString().slice(0, 10);
-      rows.forEach(row => {
-        const produk_id = row.querySelector('.stok-sku').value;
-        const qty = Math.max(1, Number(row.querySelector('.stok-qty').value) || 1);
-        state.mutasi_stok.unshift({ id: uid('MUT'), tanggal: today, produk_id, jenis, qty, ket });
+      charts.stock = new Chart(c1, {
+        type: 'bar',
+        data: {
+          labels: ['Posisi'],
+          datasets: [
+            { label: 'Gudang', data: [gudang], backgroundColor: '#0F172A' },
+            { label: 'Dititip', data: [dititip], backgroundColor: '#F59E0B' },
+            { label: 'Terjual', data: [terjual], backgroundColor: '#10B981' },
+          ],
+        },
+        options: { responsive: true, scales: { x: { stacked: true }, y: { stacked: true } } },
       });
-      logAudit(jenis.toUpperCase(), `${rows.length} varian dicatat — ${ket}`);
-      toast(`${rows.length} baris mutasi ${jenis} berhasil disimpan!`);
-      navigate('stok', 'posisi');
-    };
 
-    function viewStokPosisi() {
-      return `
-        <div class="glass-card p-5 overflow-x-auto space-y-3">
-          <h3 class="font-bold text-sm">Posisi Stok Otomatis (<code>v_posisi_stok</code>)</h3>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">SKU</th><th class="py-2">Nama Produk</th><th class="py-2 text-right">Masuk</th><th class="py-2 text-right">Cacat</th><th class="py-2 text-right">Gudang</th><th class="py-2 text-right">Dititip</th><th class="py-2 text-right">Terpesan</th><th class="py-2 text-right">Ready</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${state.produk.map(p => {
-                const s = hitungStokProduk(p.id);
-                return `
-                  <tr class="border-b" style="border-color: var(--border-subtle);">
-                    <td class="py-2 font-mono font-bold text-teal-700">${p.id}</td>
-                    <td class="py-2 font-semibold">${p.nama}</td>
-                    <td class="py-2 text-right font-mono">${s.masuk}</td>
-                    <td class="py-2 text-right font-mono text-red-600">${s.cacat}</td>
-                    <td class="py-2 text-right font-mono font-bold">${s.gudang}</td>
-                    <td class="py-2 text-right font-mono text-amber-600">${s.dititip}</td>
-                    <td class="py-2 text-right font-mono">${s.terpesan}</td>
-                    <td class="py-2 text-right font-mono font-bold text-emerald-700">${s.ready}</td>
-                  </tr>
-                `;
-              }).join('')}
-            </tbody>
-          </table>
-        </div>
-        <div class="glass-card p-5 overflow-x-auto space-y-3">
-          <h3 class="font-bold text-sm">Riwayat Ledger <code>mutasi_stok</code> (Append-Only)</h3>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">Tanggal</th><th class="py-2">Produk</th><th class="py-2">Jenis Mutasi</th><th class="py-2 text-right">Qty</th><th class="py-2 pl-3">Keterangan</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${state.mutasi_stok.map(m => `
-                <tr class="border-b" style="border-color: var(--border-subtle);">
-                  <td class="py-2 font-mono">${m.tanggal}</td>
-                  <td class="py-2 font-semibold">${getProduct(m.produk_id).nama}</td>
-                  <td class="py-2 font-mono font-bold text-teal-700">${m.jenis}</td>
-                  <td class="py-2 text-right font-mono font-bold">${m.qty}</td>
-                  <td class="py-2 pl-3">${m.ket}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
+      const lunas = notasPeriode.filter(n => n.statusBayar === 'lunas').length;
+      const dp = notasPeriode.filter(n => n.statusBayar !== 'lunas').length;
+      charts.pay = new Chart(c2, {
+        type: 'doughnut',
+        data: {
+          labels: ['Lunas', 'DP / Piutang'],
+          datasets: [{ data: [lunas, dp], backgroundColor: ['#10B981', '#F59E0B'] }],
+        },
+      });
+
+      charts.gauge = new Chart(c3, {
+        type: 'doughnut',
+        data: {
+          labels: ['Tercapai', 'Sisa Target'],
+          datasets: [{ data: [pct, Math.max(0, 100 - pct)], backgroundColor: ['#D97706', '#E2E8F0'] }],
+        },
+        options: { rotation: -90, circumference: 180, cutout: '70%' },
+      });
     }
 
-    // =========================================================================
-    // MENU 5: KATALOG PRODAK
-    // =========================================================================
-    function viewKatalog() {
-      return `
-        <div class="glass-card p-5 space-y-4">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-sm">Katalog Prodak (${state.produk.length} SKU)</h3>
-              <p class="text-xs" style="color: var(--text-muted);">Master SKU, gramasi, serta referensi harga Ecer, Semi-Grosir, Reseller, dan HPP.</p>
+    function renderRekapOrder(el) {
+      const tab = state.activeTab.rekap_order || 'daftar';
+      if (tab === 'daftar') {
+        el.innerHTML = `
+          <div class="glass rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h3 class="text-sm font-bold">Daftar Pesanan PO</h3><p class="text-xs text-slate-500">Kelola cicilan PO multi-varian per reseller.</p></div>
+              <button type="button" onclick="openAddPOModal()" class="px-3.5 py-2 rounded-xl bg-butter text-white text-xs font-bold">+ Tambah Cicilan PO</button>
             </div>
-            <button onclick="openAddProdukModal()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">
-              + Tambah Produk Baru
-            </button>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            ${state.produk.map(p => {
-              const stok = hitungStokProduk(p.id);
-              return `
-                <div class="p-4 rounded-xl border flex flex-col justify-between gap-3" style="border-color: var(--border-subtle);">
-                  <div>
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-mono text-[10px] font-bold text-teal-700">${p.id}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800">${p.kategori}</span>
-                    </div>
-                    <div class="font-bold text-sm mt-1">${p.nama}</div>
-                    <div class="text-[11px]" style="color: var(--text-muted);">${p.gramasi || '-'}</div>
-                  </div>
-                  <div class="pt-2 border-t text-xs space-y-1 font-mono" style="border-color: var(--border-subtle);">
-                    <div class="flex justify-between"><span style="color: var(--text-muted);">Ecer:</span><span class="font-semibold">${fmtRp(p.harga_ecer)}</span></div>
-                    <div class="flex justify-between"><span style="color: var(--text-muted);">Semi:</span><span>${fmtRp(p.harga_semi)}</span></div>
-                    <div class="flex justify-between"><span style="color: var(--text-muted);">Reseller:</span><span class="font-bold text-emerald-700">${fmtRp(p.harga_reseller)}</span></div>
-                    <div class="flex justify-between"><span style="color: var(--text-muted);">Ready:</span><span class="font-bold">${stok.ready} pcs</span></div>
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-        </div>
-      `;
-    }
-
-    window.openAddProdukModal = function() {
-      showModal(`
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="font-bold text-base">Tambah Produk / SKU Baru</h3>
-          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg border" style="border-color: var(--border-subtle);"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <form onsubmit="submitAddProduk(event)" class="space-y-3 text-xs">
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-semibold mb-1">Kategori</label><input id="prdKat" required placeholder="Mis. Nastar Tabung" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-            <div><label class="block font-semibold mb-1">Gramasi</label><input id="prdGram" placeholder="Mis. @500gr" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          </div>
-          <div><label class="block font-semibold mb-1">Nama Produk / Varian</label><input id="prdNama" required class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-semibold mb-1">Harga Ecer (Rp)</label><input id="prdEcer" type="number" min="0" required class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-            <div><label class="block font-semibold mb-1">Harga Semi (Rp)</label><input id="prdSemi" type="number" min="0" required class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-            <div><label class="block font-semibold mb-1">Harga Reseller (Rp)</label><input id="prdRsl" type="number" min="0" required class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-            <div><label class="block font-semibold mb-1">HPP (Rp)</label><input id="prdHpp" type="number" min="0" required class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-          </div>
-          <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-semibold" style="border-color: var(--border-subtle);">Batal</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan Produk</button>
-          </div>
-        </form>
-      `);
-    };
-
-    window.submitAddProduk = function(e) {
-      e.preventDefault();
-      const id = 'SKU-' + (state.produk.length + 1).toString().padStart(2, '0');
-      const kategori = document.getElementById('prdKat').value.trim();
-      const nama = document.getElementById('prdNama').value.trim();
-      const gramasi = document.getElementById('prdGram').value.trim();
-      const harga_ecer = Number(document.getElementById('prdEcer').value) || 0;
-      const harga_semi = Number(document.getElementById('prdSemi').value) || 0;
-      const harga_reseller = Number(document.getElementById('prdRsl').value) || 0;
-      const hpp = Number(document.getElementById('prdHpp').value) || 0;
-      state.produk.push({ id, kategori, nama, gramasi, harga_ecer, harga_semi, harga_reseller, hpp });
-      logAudit('PRODUK_ADD', `SKU baru ditambahkan: ${id} — ${nama}`);
-      toast(`Produk ${nama} berhasil ditambahkan!`);
-      closeModal();
-      renderPage();
-    };
-
-    // =========================================================================
-    // MENU 6: KONSINYASI (SURAT TITIPAN & OPNAME H-15 INTERAKTIF)
-    // =========================================================================
-    function viewKonsinyasiTitipan() {
-      return `
-        <div class="glass-card p-5 space-y-5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-sm">Daftar Toko Konsinyasi &amp; Surat Titipan (<code>Titip_Toko</code>)</h3>
-              <p class="text-xs" style="color: var(--text-muted);">${state.toko_titipan.length} toko terdaftar • ${state.titipan.length} surat titipan</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <button onclick="openAddTokoModal()" class="px-3.5 py-2 rounded-xl border text-xs font-semibold hover:bg-slate-200/50" style="border-color: var(--border-subtle);">+ Tambah Toko Baru</button>
-              <button onclick="openAddTitipanModal()" class="px-3.5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">+ Buat Surat Titipan</button>
-              <button onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5">
-                <i data-lucide="printer" class="w-3.5 h-3.5"></i> Cetak Form Opname H-15
-              </button>
-            </div>
-          </div>
-
-          <!-- Daftar Induk Toko Konsinyasi -->
-          <div class="space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wide" style="color: var(--text-muted);">Toko Konsinyasi Terdaftar</div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              ${state.toko_titipan.map(tk => `
-                <div class="p-3.5 rounded-xl border flex flex-col justify-between gap-2" style="border-color: var(--border-subtle);">
-                  <div>
-                    <div class="font-bold text-xs">${tk.nama}</div>
-                    <div class="text-[11px] font-mono mt-0.5" style="color: var(--text-muted);">${tk.kontak || '-'}</div>
-                    <div class="text-[11px] mt-0.5" style="color: var(--text-muted);">${tk.alamat || '-'}</div>
-                  </div>
-                  <button onclick="openAddTitipanModal('${tk.id}')" class="w-full py-1.5 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 text-[11px] font-semibold hover:bg-teal-100">
-                    + Titip Barang ke Toko Ini
-                  </button>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-
-          <!-- Daftar Surat Titipan -->
-          <div class="space-y-2 pt-2 border-t" style="border-color: var(--border-subtle);">
-            <div class="text-xs font-bold uppercase tracking-wide" style="color: var(--text-muted);">Surat Titipan Aktif &amp; Riwayat</div>
-            ${state.titipan.map(t => {
-              const tk = state.toko_titipan.find(x => x.id === t.toko_id) || { nama: t.toko_id };
-              return `
-                <div class="p-4 rounded-xl border" style="border-color: var(--border-subtle);">
-                  <div class="flex justify-between items-center mb-2">
-                    <span class="font-mono text-xs font-bold text-teal-700">${t.id} — ${tk.nama}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${t.status === 'selesai' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${t.status}</span>
+            <div class="space-y-2">
+              ${state.pos.map(po => `
+                <div class="border border-slate-200 dark:border-white/10 rounded-xl p-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div class="text-xs"><span class="font-mono font-bold">${po.id}</span> · <b>${po.resellerNama}</b> · <span class="px-2 py-0.5 rounded bg-slate-200/70 dark:bg-white/10">${po.zona}</span> · <span class="uppercase font-semibold">${po.status}</span></div>
+                    <button type="button" onclick="setMenu('rekap_order','konversi')" class="px-2.5 py-1 rounded-lg bg-navy text-white text-xs font-semibold">Proses Nota</button>
                   </div>
                   <div class="text-xs space-y-1">
-                    ${t.items.map(it => `<div class="flex justify-between"><span>${getProduct(it.produk_id).nama}</span><span class="font-mono">Kirim: ${it.qty_kirim} | Laku: ${it.qty_laku} | Retur: ${it.qty_retur}</span></div>`).join('')}
+                    ${po.items.map((it, idx) => `<div class="flex items-center justify-between bg-slate-50 dark:bg-white/5 px-2.5 py-1.5 rounded-lg">
+                      <span><span class="font-mono">${it.sku}</span> · ${it.qty} pcs · ${formatRp(it.harga)} · <span class="text-amber-600">${it.status}</span></span>
+                      <span class="flex gap-2">
+                        <button type="button" onclick="editPOItem('${po.id}', ${idx})" class="text-blue-600 hover:underline">Edit</button>
+                        <button type="button" onclick="deletePOItem('${po.id}', ${idx})" class="text-rose-600 hover:underline">Hapus</button>
+                      </span>
+                    </div>`).join('')}
                   </div>
                 </div>
-              `;
+              `).join('')}
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (tab === 'konversi') {
+        const openPOs = state.pos.filter(p => p.status === 'terbuka');
+        el.innerHTML = `
+          <div class="glass rounded-2xl p-4">
+            <h3 class="text-sm font-bold mb-1">Proses Nota (Konversi Penuh / Parsial)</h3>
+            <p class="text-xs text-slate-500 mb-4">Pilih varian yang ready untuk dijadikan Nota. Item menunggu_kloter tetap aman terbuka di PO yang sama.</p>
+            ${openPOs.length === 0
+              ? `<div class="text-center py-8 text-xs text-slate-500">Semua PO sudah dikonversi menjadi Nota.</div>`
+              : openPOs.map(po => `
+                <div class="border border-slate-200 dark:border-white/10 rounded-2xl p-4 mb-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div>
+                      <span class="font-mono font-bold text-xs text-navy dark:text-butter-light">${po.id}</span>
+                      <span class="ml-2 text-sm font-semibold">${po.resellerNama}</span>
+                      <span class="ml-2 text-[11px] px-2 py-0.5 rounded-lg ${po.zona === 'luar_kota' ? 'bg-amber-500/15 text-amber-700' : 'bg-slate-200/70 dark:bg-white/10'}">${po.zona}</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" onclick="toggleAllPOItems('${po.id}', true)" class="px-2.5 py-1.5 rounded-xl bg-slate-200/80 dark:bg-slate-700 text-navy dark:text-white text-xs font-semibold hover:opacity-90 transition">Pilih Semua</button>
+                      <button type="button" onclick="toggleAllPOItems('${po.id}', false)" class="px-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-white/10 text-slate-600 dark:text-slate-300 text-xs font-semibold hover:opacity-90 transition">Batal Semua</button>
+                      <button type="button" onclick="konversiPO('${po.id}')" class="px-3 py-1.5 rounded-xl bg-butter text-white text-xs font-semibold hover:bg-butter-dark transition">Konversi Item Terpilih → Nota</button>
+                    </div>
+                  </div>
+                  <div class="space-y-1.5">
+                    ${po.items.map((it, idx) => `
+                      <label class="flex items-center justify-between text-xs bg-slate-50 dark:bg-white/5 px-3 py-2 rounded-xl cursor-pointer">
+                        <span class="flex items-center gap-2">
+                          <input type="checkbox" class="po-chk-${po.id} rounded" data-idx="${idx}" ${it.status === 'ready' ? 'checked' : ''} />
+                          <span class="font-mono font-semibold">${it.sku}</span>
+                          <span>${it.qty} pcs × ${formatRp(it.harga)}</span>
+                        </span>
+                        <span class="px-2 py-0.5 rounded ${it.status === 'ready' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}">${it.status}</span>
+                      </label>
+                    `).join('')}
+                  </div>
+                </div>
+              `).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      if (tab === 'nota') {
+        el.innerHTML = `
+          <div class="glass rounded-2xl p-4 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold">Nota Kasir</h3>
+              <button type="button" onclick="openNotaKasirModal()" class="px-3.5 py-2 rounded-xl bg-butter text-white text-xs font-bold">+ Buat Nota Kasir</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-left">
+                <thead class="border-b border-slate-200 dark:border-white/10 text-slate-500">
+                  <tr><th class="py-2">No. Nota</th><th class="py-2">Pelanggan</th><th class="py-2">Zona</th><th class="py-2">Total</th><th class="py-2">Bayar</th><th class="py-2">Aksi</th></tr>
+                </thead>
+                <tbody>
+                  ${state.notas.map(n => `<tr class="border-b border-slate-100 dark:border-white/5">
+                    <td class="py-2 font-mono font-bold">${n.id}</td>
+                    <td class="py-2">${n.pelanggan}</td>
+                    <td class="py-2">${n.zona}</td>
+                    <td class="py-2 font-mono">${formatRp(n.total)}</td>
+                    <td class="py-2">${n.statusBayar} (${formatRp(n.dibayar)})</td>
+                    <td class="py-2"><button type="button" onclick="cetakNota('${n.id}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-white/10 font-semibold">Cetak A5</button></td>
+                  </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (tab === 'pelunasan') {
+        el.innerHTML = `
+          <div class="glass rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-bold">Pelunasan DP / Piutang Nota</h3>
+            ${state.notas.map(n => {
+              const sisa = Math.max(0, n.total - n.dibayar);
+              return `<div class="border border-slate-200 dark:border-white/10 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div><span class="font-mono font-bold">${n.id}</span> · ${n.pelanggan} · Sisa: <b class="font-mono">${formatRp(sisa)}</b></div>
+                ${sisa > 0 ? `<div class="flex gap-2">
+                  <button type="button" onclick="bayarNota('${n.id}', ${Math.round(sisa / 2)})" class="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-800 font-semibold">DP 50%</button>
+                  <button type="button" onclick="bayarNota('${n.id}', ${sisa})" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold">Lunasi</button>
+                </div>` : '<span class="text-emerald-600 font-bold">Lunas</span>'}
+              </div>`;
             }).join('')}
           </div>
-        </div>
-      `;
-    }
-
-    window.addTitipanRow = function() {
-      document.getElementById('ttpRowsWrap').insertAdjacentHTML('beforeend', titipanRowTemplate());
-      lucide.createIcons();
-    };
-
-    window.openAddTitipanModal = function(preselectTokoId = '') {
-      showModal(`
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="font-bold text-base">Buat Surat Titipan Baru (Multi-Varian)</h3>
-          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg border" style="border-color: var(--border-subtle);"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <form onsubmit="submitAddTitipan(event)" class="space-y-4 text-xs">
-          <div>
-            <label class="block font-semibold mb-1">Pilih Toko Konsinyasi</label>
-            <select id="ttpToko" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-              ${state.toko_titipan.map(t => `<option value="${t.id}" ${t.id === preselectTokoId ? 'selected' : ''}>${t.nama}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <label class="font-semibold">Daftar Varian Dititipkan</label>
-              <button type="button" onclick="addTitipanRow()" class="px-3 py-1 rounded-lg bg-teal-50 text-teal-700 font-semibold border border-teal-200">+ Baris Varian</button>
-            </div>
-            <div id="ttpRowsWrap" class="space-y-2">${titipanRowTemplate()}</div>
-          </div>
-          <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-semibold" style="border-color: var(--border-subtle);">Batal</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan Surat Titipan</button>
-          </div>
-        </form>
-      `);
-    };
-
-    window.submitAddTitipan = function(e) {
-      e.preventDefault();
-      const toko_id = document.getElementById('ttpToko').value;
-      const rows = [...document.querySelectorAll('#ttpRowsWrap .ttp-item-row')];
-      if (rows.length === 0) return toast('Tambahkan minimal 1 varian!', true);
-      const id = 'TTP-' + (state.titipan.length + 1).toString().padStart(3, '0');
-      const today = new Date().toISOString().slice(0, 10);
-      const items = rows.map(row => {
-        const produk_id = row.querySelector('.ttp-sku').value;
-        const qty = Math.max(1, Number(row.querySelector('.ttp-qty').value) || 1);
-        state.mutasi_stok.unshift({ id: uid('MUT'), tanggal: today, produk_id, jenis: 'Titip_Toko', qty, ket: `Surat Titipan ${id}` });
-        return { produk_id, qty_kirim: qty, qty_laku: 0, qty_retur: 0 };
-      });
-      state.titipan.unshift({ id, toko_id, status: 'aktif', items });
-      logAudit('TITIP_TOKO', `Surat titipan ${id} (${items.length} varian) dibuat`);
-      toast(`Surat titipan ${id} berhasil dibuat & stok gudang berkurang!`);
-      closeModal();
-      renderPage();
-    };
-
-    function viewKonsinyasiOpname() {
-      const aktif = state.titipan.filter(t => t.status !== 'selesai');
-      return `
-        <div class="glass-card p-5 space-y-4 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-bold text-sm">Opname &amp; Tarik Sisa H-15 (Per Toko &amp; Per Varian)</h3>
-              <p style="color: var(--text-muted);">Input jumlah laku (<code>Terjual_Toko</code>) dan ditarik kembali ke gudang (<code>Retur_Toko</code>).</p>
-            </div>
-            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold">Cetak Lembar Opname H-15</button>
-          </div>
-          ${aktif.length === 0 ? `<p style="color: var(--text-muted);">Tidak ada surat titipan aktif yang menunggu opname.</p>` : aktif.map(t => {
-            const tk = state.toko_titipan.find(x => x.id === t.toko_id) || { nama: t.toko_id };
-            return `
-              <form onsubmit="submitOpnameH15(event, '${t.id}')" class="p-4 rounded-xl border space-y-3" style="border-color: var(--border-subtle);">
-                <div class="font-mono font-bold text-teal-700">${t.id} — ${tk.nama}</div>
-                <div class="space-y-2">
-                  ${t.items.map((it, idx) => `
-                    <div class="grid grid-cols-12 gap-2 items-center p-2 rounded-lg border" style="border-color: var(--border-subtle);">
-                      <div class="col-span-5 font-semibold">${getProduct(it.produk_id).nama} <span class="font-mono text-[10px]" style="color: var(--text-muted);">(Kirim: ${it.qty_kirim})</span></div>
-                      <div class="col-span-3">
-                        <label class="block text-[10px]" style="color: var(--text-muted);">Laku</label>
-                        <input type="number" min="0" max="${it.qty_kirim}" value="${it.qty_laku}" id="opLaku-${t.id}-${idx}" class="w-full p-1.5 rounded-lg border bg-transparent font-mono" style="border-color: var(--border-subtle);" />
-                      </div>
-                      <div class="col-span-4">
-                        <label class="block text-[10px]" style="color: var(--text-muted);">Retur H-15</label>
-                        <input type="number" min="0" max="${it.qty_kirim}" value="${it.qty_kirim - it.qty_laku}" id="opRetur-${t.id}-${idx}" class="w-full p-1.5 rounded-lg border bg-transparent font-mono" style="border-color: var(--border-subtle);" />
-                      </div>
-                    </div>
-                  `).join('')}
-                </div>
-                <div class="flex justify-end">
-                  <button type="submit" class="px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-semibold">Simpan Opname &amp; Tarik H-15</button>
-                </div>
-              </form>
-            `;
-          }).join('')}
-        </div>
-      `;
-    }
-
-    window.submitOpnameH15 = function(e, titipanId) {
-      e.preventDefault();
-      const t = state.titipan.find(x => x.id === titipanId);
-      if (!t) return;
-      const today = new Date().toISOString().slice(0, 10);
-      t.items.forEach((it, idx) => {
-        const laku = Math.max(0, Number(document.getElementById(`opLaku-${t.id}-${idx}`).value) || 0);
-        const retur = Math.max(0, Number(document.getElementById(`opRetur-${t.id}-${idx}`).value) || 0);
-        it.qty_laku = laku;
-        it.qty_retur = retur;
-        if (laku > 0) state.mutasi_stok.unshift({ id: uid('MUT'), tanggal: today, produk_id: it.produk_id, jenis: 'Terjual_Toko', qty: laku, ket: `Opname H-15 ${t.id}` });
-        if (retur > 0) state.mutasi_stok.unshift({ id: uid('MUT'), tanggal: today, produk_id: it.produk_id, jenis: 'Retur_Toko', qty: retur, ket: `Tarik H-15 ${t.id}` });
-      });
-      t.status = 'selesai';
-      logAudit('OPNAME_H15', `Opname & tarik sisa selesai untuk ${t.id}`);
-      toast(`Opname H-15 ${t.id} berhasil disimpan ke ledger!`);
-      renderPage();
-    };
-
-    // =========================================================================
-    // MENU 6: KONSINYASI — MODAL TAMBAH TOKO (DUPLIKASI VIEW LAMA DIHAPUS)
-    // =========================================================================
-    window.openAddTokoModal = function() {
-      showModal(`
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="font-bold text-base">Tambah Toko Konsinyasi Baru</h3>
-          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg border" style="border-color: var(--border-subtle);"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <form onsubmit="submitAddToko(event)" class="space-y-3 text-xs">
-          <div><label class="block font-semibold mb-1">Nama Toko</label><input id="tkNama" required class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          <div><label class="block font-semibold mb-1">Kontak</label><input id="tkKontak" required class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-          <div><label class="block font-semibold mb-1">Alamat</label><input id="tkAlamat" required class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-semibold" style="border-color: var(--border-subtle);">Batal</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan Toko</button>
-          </div>
-        </form>
-      `);
-    };
-
-    window.submitAddToko = function(e) {
-      e.preventDefault();
-      const id = uid('TK');
-      const nama = document.getElementById('tkNama').value.trim();
-      const kontak = document.getElementById('tkKontak').value.trim();
-      const alamat = document.getElementById('tkAlamat').value.trim();
-      state.toko_titipan.push({ id, nama, kontak, alamat });
-      logAudit('TOKO_ADD', `Toko konsinyasi baru: ${nama}`);
-      toast(`Toko ${nama} ditambahkan!`);
-      closeModal();
-      renderPage();
-    };
-
-    // =========================================================================
-    // MENU 7: POS & NOTA (NOTA | PELUNASAN | KIRIM)
-    // =========================================================================
-    function viewPosKasir() {
-      return `
-        <div class="glass-card p-5 overflow-x-auto">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h3 class="font-bold text-sm">Daftar Nota Aktif (Format Cetak A5/A4)</h3>
-              <span class="text-xs" style="color: var(--text-muted);">${state.nota.length} nota</span>
-            </div>
-            <button onclick="openAddNotaLangsungModal()" class="px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold">+ Buat Nota Kasir</button>
-          </div>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">No. Nota</th><th class="py-2">Reseller</th><th class="py-2">Zona</th><th class="py-2 text-right">Total</th><th class="py-2">Bayar</th><th class="py-2">Kirim</th><th class="py-2 text-center">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${state.nota.map(n => `
-                <tr class="border-b" style="border-color: var(--border-subtle);">
-                  <td class="py-2.5 font-mono font-bold">${n.id}</td>
-                  <td class="py-2.5 font-semibold">${getReseller(n.reseller_id).nama}</td>
-                  <td class="py-2.5">${n.zona_snapshot}</td>
-                  <td class="py-2.5 text-right font-mono font-bold">${fmtRp(n.total)}</td>
-                  <td class="py-2.5">${n.status_bayar}</td>
-                  <td class="py-2.5">${n.status_kirim}</td>
-                  <td class="py-2.5 text-center">
-                    <button onclick="window.print()" class="px-2.5 py-1 rounded-lg border font-semibold hover:bg-slate-200/50" style="border-color: var(--border-subtle);">Cetak A5/A4</button>
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    window.openAddNotaLangsungModal = function() {
-      showModal(`
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="font-bold text-base">Buat Nota Kasir (Langsung / Eceran)</h3>
-          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg border" style="border-color: var(--border-subtle);"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <form onsubmit="submitAddNotaLangsung(event)" class="space-y-3 text-xs">
-          <div>
-            <label class="block font-semibold mb-1">Pilih Pembeli / Reseller</label>
-            <select id="ntReseller" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-              ${state.reseller.map(r => `<option value="${r.id}">${r.nama} (${r.zona})</option>`).join('')}
-            </select>
-          </div>
-          <div class="grid grid-cols-3 gap-3">
-            <div class="col-span-2">
-              <label class="block font-semibold mb-1">Varian Produk</label>
-              <select id="ntSku" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-                ${state.produk.map(p => `<option value="${p.id}">${p.nama} (${fmtRp(p.harga_ecer)})</option>`).join('')}
-              </select>
-            </div>
-            <div>
-              <label class="block font-semibold mb-1">Qty</label>
-              <input id="ntQty" type="number" min="1" value="1" class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" />
-            </div>
-          </div>
-          <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-semibold" style="border-color: var(--border-subtle);">Batal</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-teal-700 text-white font-semibold">Terbitkan Nota</button>
-          </div>
-        </form>
-      `);
-    };
-
-    window.submitAddNotaLangsung = function(e) {
-      e.preventDefault();
-      const reseller_id = document.getElementById('ntReseller').value;
-      const produk_id = document.getElementById('ntSku').value;
-      const qty = Math.max(1, Number(document.getElementById('ntQty').value) || 1);
-      const p = getProduct(produk_id);
-      const rsl = getReseller(reseller_id);
-      const harga = qty >= 10 ? p.harga_reseller : p.harga_ecer;
-      const total = qty * harga;
-      const notaId = 'NTA-2027-' + (state.nota.length + 1).toString().padStart(3, '0');
-      state.nota.unshift({ id: notaId, reseller_id, zona_snapshot: rsl.zona, status_bayar: 'belum_bayar', status_kirim: 'belum_dikirim', total, dibayar: 0, items: [{ produk_id, qty, harga }] });
-      logAudit('NOTA_DIRECT', `${notaId} diterbitkan langsung (${fmtRp(total)})`);
-      toast(`Nota ${notaId} berhasil diterbitkan!`);
-      closeModal();
-      renderPage();
-    };
-
-    function viewPosPelunasan() {
-      const pending = state.nota.filter(n => n.status_bayar !== 'lunas');
-      return `
-        <div class="glass-card p-5 space-y-3">
-          <h3 class="font-bold text-sm">Pelunasan Nota (DP Sebagian / Lunas Penuh)</h3>
-          ${pending.length === 0 ? `<p class="text-xs" style="color: var(--text-muted);">Semua nota sudah lunas.</p>` : pending.map(n => `
-            <div class="p-4 rounded-xl border flex flex-wrap items-center justify-between gap-3" style="border-color: var(--border-subtle);">
-              <div>
-                <div class="font-mono text-xs font-bold">${n.id} — ${getReseller(n.reseller_id).nama}</div>
-                <div class="text-xs mt-0.5" style="color: var(--text-muted);">Total: <strong>${fmtRp(n.total)}</strong> • Dibayar: <strong>${fmtRp(n.dibayar)}</strong> • Sisa: <strong class="text-red-600">${fmtRp(n.total - n.dibayar)}</strong></div>
-              </div>
-              <div class="flex items-center gap-2">
-                <input id="dpAmt-${n.id}" type="number" min="1" max="${n.total - n.dibayar}" value="${n.total - n.dibayar}" class="w-28 p-2 rounded-xl border bg-transparent font-mono text-xs" style="border-color: var(--border-subtle);" />
-                <button onclick="bayarNota('${n.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">Terima Bayar → Kas</button>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-      `;
-    }
-
-    window.bayarNota = function(id) {
-      const n = state.nota.find(x => x.id === id);
-      if (!n) return;
-      const sisa = n.total - n.dibayar;
-      const inputEl = document.getElementById(`dpAmt-${id}`);
-      const nom = Math.min(sisa, Math.max(1, Number(inputEl ? inputEl.value : sisa) || sisa));
-      n.dibayar += nom;
-      n.status_bayar = n.dibayar >= n.total ? 'lunas' : 'dp';
-      const akun = state.akun_kas.find(a => a.id === 'KAS-BCA') || state.akun_kas[0];
-      if (akun) akun.saldo += nom;
-      state.buku_kas.unshift({ id: uid('BK'), tanggal: new Date().toISOString().slice(0, 10), akun_id: akun ? akun.id : 'KAS-BCA', tipe: 'masuk', nominal: nom, ket: `${n.status_bayar === 'lunas' ? 'Pelunasan' : 'DP'} ${n.id}` });
-      logAudit(n.status_bayar === 'lunas' ? 'BAYAR_LUNAS' : 'BAYAR_DP', `${n.id} dibayar ${fmtRp(nom)} masuk ke ${akun ? akun.nama : 'Kas'}`);
-      toast(`Pembayaran ${fmtRp(nom)} diterima (${n.status_bayar.toUpperCase()})!`);
-      renderPage();
-    };
-
-    window.kirimNota = function(id) {
-      const n = state.nota.find(x => x.id === id);
-      if (!n) return;
-      if (n.zona_snapshot === 'luar_kota' && n.status_bayar !== 'lunas') {
-        return toast('DIBLOKIR: Zona Luar Kota wajib LUNAS sebelum dikirim!', true);
+        `;
+        return;
       }
-      n.status_kirim = 'diambil_dikirim';
-      const today = new Date().toISOString().slice(0, 10);
-      n.items.forEach(it => state.mutasi_stok.unshift({ id: uid('MUT'), tanggal: today, produk_id: it.produk_id, jenis: 'Terjual', qty: it.qty, ket: `Pengiriman ${n.id}` }));
-      logAudit('KIRIM_NOTA', `${n.id} ditandai diambil/dikirim`);
-      toast(`Nota ${n.id} berhasil dikirim!`);
-      renderPage();
-    };
 
-    // =========================================================================
-    // MENU 8: KEUANGAN (KAS & BANK | OPEX | CASHBACK)
-    // =========================================================================
-    function viewKeuanganKas() {
-      return `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          ${state.akun_kas.map(a => `
-            <div class="glass-card p-5">
-              <div class="text-xs font-semibold" style="color: var(--text-muted);">${a.nama}</div>
-              <div class="font-mono font-extrabold text-2xl mt-1 text-teal-700">${fmtRp(a.saldo)}</div>
-            </div>
-          `).join('')}
-        </div>
-        <div class="glass-card p-5 overflow-x-auto">
-          <h3 class="font-bold text-sm mb-3">Jurnal Buku Kas Harian</h3>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">Tanggal</th><th class="py-2">Tipe</th><th class="py-2 text-right">Nominal</th><th class="py-2 pl-3">Keterangan</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${state.buku_kas.map(b => `
-                <tr class="border-b" style="border-color: var(--border-subtle);">
-                  <td class="py-2 font-mono">${b.tanggal}</td>
-                  <td class="py-2 font-bold ${b.tipe === 'masuk' ? 'text-emerald-700' : 'text-red-600'}">${b.tipe}</td>
-                  <td class="py-2 text-right font-mono font-bold">${fmtRp(b.nominal)}</td>
-                  <td class="py-2 pl-3">${b.ket}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
+      if (tab === 'kirim') {
+        el.innerHTML = `
+          <div class="glass rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-bold">Eksekusi Kirim & Hard-Block Zona Luar Kota</h3>
+            ${state.notas.map(n => {
+              const blocked = n.zona === 'luar_kota' && n.statusBayar !== 'lunas';
+              return `<div class="border border-slate-200 dark:border-white/10 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div><span class="font-mono font-bold">${n.id}</span> · ${n.pelanggan} · ${n.zona} · Bayar: <b>${n.statusBayar}</b> · Kirim: <b>${n.statusKirim}</b></div>
+                ${n.statusKirim === 'terkirim'
+                  ? '<span class="text-emerald-600 font-bold">Terkirim</span>'
+                  : blocked
+                    ? '<button type="button" disabled class="px-3 py-1.5 rounded-xl bg-rose-600/20 text-rose-700 font-semibold cursor-not-allowed">Diblokir (Luar Kota Belum Lunas)</button>'
+                    : `<button type="button" onclick="tandaiTerkirim('${n.id}')" class="px-3 py-1.5 rounded-xl bg-navy text-white font-semibold">Tandai Dikirim</button>`}
+              </div>`;
+            }).join('')}
+          </div>
+        `;
+      }
     }
 
-    function viewKeuanganOpex() {
-      const totalOpex = state.opex.reduce((a, b) => a + b.nominal, 0);
-      return `
-        <div class="glass-card p-5 overflow-x-auto">
-          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h3 class="font-bold text-sm">Pengeluaran OPEX (Total: <span class="font-mono text-amber-700">${fmtRp(totalOpex)}</span>)</h3>
-            <button onclick="openAddOpexModal()" class="px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-semibold">+ Catat Biaya OPEX</button>
-          </div>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">Tanggal</th><th class="py-2">Kategori</th><th class="py-2 text-right">Nominal</th><th class="py-2 pl-3">Keterangan</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${state.opex.map(o => `
-                <tr class="border-b" style="border-color: var(--border-subtle);">
-                  <td class="py-2 font-mono">${o.tanggal}</td><td class="py-2 font-semibold">${o.kategori}</td><td class="py-2 text-right font-mono font-bold">${fmtRp(o.nominal)}</td><td class="py-2 pl-3">${o.ket}</td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
+    function toggleAllPOItems(poId, checked) {
+      document.querySelectorAll(`.po-chk-${poId}`).forEach(box => {
+        box.checked = Boolean(checked);
+      });
+      showToast(checked ? `Semua item ${poId} dipilih` : `Pilihan item ${poId} dibatalkan`, 'info');
     }
 
-    window.openAddOpexModal = function() {
-      showModal(`
-        <div class="flex items-center justify-between mb-4">
-          <h3 class="font-bold text-base">Catat Biaya OPEX Baru</h3>
-          <button type="button" onclick="closeModal()" class="p-1.5 rounded-lg border" style="border-color: var(--border-subtle);"><i data-lucide="x" class="w-4 h-4"></i></button>
-        </div>
-        <form onsubmit="submitAddOpex(event)" class="space-y-3 text-xs">
-          <div class="grid grid-cols-2 gap-3">
-            <div><label class="block font-semibold mb-1">Akun Kas</label>
-              <select id="opxAkun" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">
-                ${state.akun_kas.map(a => `<option value="${a.id}">${a.nama} (${fmtRp(a.saldo)})</option>`).join('')}
-              </select>
-            </div>
-            <div><label class="block font-semibold mb-1">Kategori</label><input id="opxKat" required placeholder="Mis. Packing / Bensin" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
+    function konversiPO(poId) {
+      const po = state.pos.find(p => p.id === poId);
+      if (!po) return;
+      const boxes = Array.from(document.querySelectorAll(`.po-chk-${poId}`));
+      const selectedIdx = boxes.filter(b => b.checked).map(b => Number(b.dataset.idx));
+      if (!selectedIdx.length) {
+        showToast('Pilih minimal 1 item PO untuk dikonversi', 'error');
+        return;
+      }
+      const picked = selectedIdx.map(i => po.items[i]).filter(Boolean);
+      const total = picked.reduce((s, it) => s + it.qty * it.harga, 0);
+      const invId = `INV-${state.periode}-${String(state.notas.length + 1).padStart(3, '0')}`;
+      state.notas.unshift({
+        id: invId,
+        periode: state.periode,
+        tanggal: new Date().toISOString().slice(0, 10),
+        pelanggan: po.resellerNama,
+        resellerKode: po.resellerKode,
+        zona: po.zona,
+        total,
+        dibayar: 0,
+        statusBayar: 'belum_bayar',
+        statusKirim: 'menunggu_kirim',
+        items: picked.map(it => ({
+          sku: it.sku,
+          nama: state.produk.find(p => p.sku === it.sku)?.nama || it.sku,
+          qty: it.qty,
+          harga: it.harga,
+        })),
+      });
+      po.items = po.items.filter((_, idx) => !selectedIdx.includes(idx));
+      if (!po.items.length) po.status = 'selesai';
+      addAudit(`Konversi ${poId} → ${invId} (${picked.length} item)`);
+      saveState();
+      showToast(`Nota ${invId} berhasil dibuat`, 'success');
+      setMenu('rekap_order', 'nota');
+    }
+
+    function openAddPOModal() {
+      openModal('Tambah Cicilan PO', `
+        <form onsubmit="submitPO(event)" class="space-y-3 text-xs">
+          <select name="resellerKode" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border">
+            ${state.reseller.map(r => `<option value="${r.kode}">${r.kode} - ${r.nama} (${r.zona})</option>`).join('')}
+          </select>
+          <textarea name="waText" rows="3" placeholder="Quick Paste WA (opsional), contoh: PBC-01 x 10, PBC-03 x 5" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border"></textarea>
+          <div class="grid grid-cols-2 gap-2">
+            <select name="sku" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">${state.produk.map(p => `<option value="${p.sku}">${p.sku} - ${p.nama}</option>`).join('')}</select>
+            <input type="number" name="qty" min="1" value="10" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
           </div>
-          <div><label class="block font-semibold mb-1">Nominal (Rp)</label><input id="opxNom" type="number" min="1" required class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-          <div><label class="block font-semibold mb-1">Keterangan</label><input id="opxKet" required class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          <div class="flex justify-end gap-2 pt-3 border-t" style="border-color: var(--border-subtle);">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border font-semibold" style="border-color: var(--border-subtle);">Batal</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-700 text-white font-semibold">Simpan OPEX</button>
-          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-butter text-white font-bold">Simpan ke PO Terbuka</button>
         </form>
       `);
-    };
+    }
 
-    window.submitAddOpex = function(e) {
+    function submitPO(e) {
       e.preventDefault();
-      const akun_id = document.getElementById('opxAkun').value;
-      const kategori = document.getElementById('opxKat').value.trim();
-      const nominal = Number(document.getElementById('opxNom').value) || 0;
-      const ket = document.getElementById('opxKet').value.trim();
-      const today = new Date().toISOString().slice(0, 10);
-      state.opex.unshift({ id: uid('OPX'), tanggal: today, kategori, nominal, ket });
-      const akun = state.akun_kas.find(a => a.id === akun_id);
-      if (akun) akun.saldo -= nominal;
-      state.buku_kas.unshift({ id: uid('BK'), tanggal: today, akun_id, tipe: 'keluar', nominal, ket: `OPEX: ${kategori} — ${ket}` });
-      logAudit('OPEX_ADD', `Biaya OPEX ${kategori}: ${fmtRp(nominal)}`);
-      toast('Biaya OPEX dicatat & saldo kas terpotong!');
+      const fd = new FormData(e.target);
+      const r = state.reseller.find(x => x.kode === fd.get('resellerKode'));
+      const rawWa = String(fd.get('waText') || '').trim();
+      const items = [];
+      if (rawWa) {
+        rawWa.split(/[,\n]/).forEach(line => {
+          const m = line.match(/(PBC-\d+)\s*[x*]?\s*(\d+)/i);
+          if (m) {
+            const sku = m[1].toUpperCase();
+            const prod = state.produk.find(p => p.sku === sku);
+            if (prod) items.push({ sku, qty: Number(m[2]), harga: prod.hargaReseller, status: getStokPosisi(sku).ready >= Number(m[2]) ? 'ready' : 'menunggu_kloter' });
+          }
+        });
+      }
+      if (!items.length) {
+        const sku = fd.get('sku');
+        const qty = Number(fd.get('qty') || 1);
+        const prod = state.produk.find(p => p.sku === sku);
+        items.push({ sku, qty, harga: prod?.hargaReseller || 32000, status: getStokPosisi(sku).ready >= qty ? 'ready' : 'menunggu_kloter' });
+      }
+      let po = state.pos.find(p => p.resellerKode === r.kode && p.status === 'terbuka');
+      if (po) {
+        po.items.push(...items);
+      } else {
+        po = { id: `PO-${state.periode}-${String(state.pos.length + 1).padStart(2, '0')}`, periode: state.periode, resellerKode: r.kode, resellerNama: r.nama, zona: r.zona, status: 'terbuka', items };
+        state.pos.unshift(po);
+      }
+      saveState();
       closeModal();
-      renderPage();
-    };
+      showToast('Cicilan PO tersimpan', 'success');
+      render();
+    }
 
-    function viewKeuanganCashback() {
-      const { ambang_cashback_pcs, nominal_cashback } = state.periodeParams;
-      return `
-        <div class="glass-card p-5 overflow-x-auto">
-          <div class="mb-3">
-            <h3 class="font-bold text-sm">Pencairan Cashback Reseller (Memotong Saldo Kas)</h3>
-            <p class="text-xs" style="color: var(--text-muted);">Aturan aktif: <strong>${ambang_cashback_pcs} pcs = ${fmtRp(nominal_cashback)}</strong>.</p>
+    function editPOItem(poId, idx) {
+      const po = state.pos.find(p => p.id === poId);
+      const it = po?.items[idx];
+      if (!it) return;
+      openModal(`Edit Item PO — ${it.sku}`, `
+        <form onsubmit="submitEditPOItem(event, '${poId}', ${idx})" class="space-y-3 text-xs">
+          <label class="block space-y-1"><span>Qty (pcs)</span><input type="number" name="qty" min="1" value="${it.qty}" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" /></label>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-navy text-white font-bold">Simpan Qty</button>
+        </form>
+      `, 'max-w-sm');
+    }
+
+    function submitEditPOItem(e, poId, idx) {
+      e.preventDefault();
+      const po = state.pos.find(p => p.id === poId);
+      if (!po || !po.items[idx]) return;
+      const qty = Number(new FormData(e.target).get('qty') || po.items[idx].qty);
+      if (qty > 0) po.items[idx].qty = qty;
+      saveState();
+      closeModal();
+      showToast('Item PO diperbarui', 'success');
+      render();
+    }
+
+    function deletePOItem(poId, idx) {
+      const po = state.pos.find(p => p.id === poId);
+      if (!po) return;
+      po.items.splice(idx, 1);
+      saveState();
+      showToast('Item PO dihapus', 'info');
+      render();
+    }
+
+    function openNotaKasirModal() {
+      openModal('Buat Nota Kasir', `
+        <form onsubmit="submitNotaKasir(event)" class="space-y-3 text-xs">
+          <input name="pelanggan" required placeholder="Nama pembeli / toko" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <select name="zona" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border">
+            <option value="dalam_kota">dalam_kota</option>
+            <option value="luar_kota">luar_kota</option>
+          </select>
+          <div class="grid grid-cols-2 gap-2">
+            <select name="sku" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">${state.produk.map(p => `<option value="${p.sku}">${p.sku} - ${p.nama}</option>`).join('')}</select>
+            <input type="number" name="qty" min="1" value="5" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
           </div>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">Reseller</th><th class="py-2 text-right">Pcs Eligible</th><th class="py-2 text-right">Nominal Cashback</th><th class="py-2 text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${state.reseller.map(r => {
-                const nominal = Math.floor(r.eligible_pcs / ambang_cashback_pcs) * nominal_cashback;
-                return `
-                  <tr class="border-b" style="border-color: var(--border-subtle);">
-                    <td class="py-2.5 font-semibold">${r.nama}</td>
-                    <td class="py-2.5 text-right font-mono">${r.eligible_pcs}</td>
-                    <td class="py-2.5 text-right font-mono font-bold text-emerald-700">${fmtRp(nominal)}</td>
-                    <td class="py-2.5 text-right">
-                      ${nominal > 0 ? `<button onclick="cairkanCashback('${r.id}', ${nominal})" class="px-3 py-1.5 rounded-lg bg-teal-700 text-white font-semibold">Cairkan</button>` : `<span style="color: var(--text-muted);">Belum memenuhi</span>`}
-                    </td>
-                  </tr>
-                `;
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-butter text-white font-bold">Terbitkan Nota</button>
+        </form>
+      `);
+    }
+
+    function submitNotaKasir(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const prod = state.produk.find(p => p.sku === fd.get('sku'));
+      const qty = Number(fd.get('qty') || 1);
+      const total = qty * (prod?.hargaEcer || 40000);
+      const id = `INV-${state.periode}-${String(state.notas.length + 1).padStart(3, '0')}`;
+      state.notas.unshift({
+        id, periode: state.periode, tanggal: new Date().toISOString().slice(0, 10),
+        pelanggan: fd.get('pelanggan'), resellerKode: null, zona: fd.get('zona'),
+        total, dibayar: 0, statusBayar: 'belum_bayar', statusKirim: 'menunggu_kirim',
+        items: [{ sku: prod.sku, nama: prod.nama, qty, harga: prod.hargaEcer }],
+      });
+      saveState();
+      closeModal();
+      showToast(`Nota ${id} dibuat`, 'success');
+      render();
+    }
+
+    function bayarNota(notaId, nominal) {
+      const n = state.notas.find(x => x.id === notaId);
+      if (!n) return;
+      n.dibayar = Math.min(n.total, n.dibayar + Number(nominal || 0));
+      n.statusBayar = n.dibayar >= n.total ? 'lunas' : 'dp';
+      const kas = state.akunKas[0];
+      if (kas) {
+        kas.saldo += Number(nominal || 0);
+        state.bukuKas.unshift({ id: `BK-${Date.now()}`, tanggal: new Date().toISOString().slice(0, 10), akunId: kas.id, tipe: 'masuk', kategori: 'Pelunasan Nota', nominal: Number(nominal), catatan: notaId });
+      }
+      saveState();
+      showToast(`Pembayaran ${formatRp(nominal)} tercatat`, 'success');
+      render();
+    }
+
+    function tandaiTerkirim(notaId) {
+      const n = state.notas.find(x => x.id === notaId);
+      if (!n) return;
+      if (n.zona === 'luar_kota' && n.statusBayar !== 'lunas') {
+        showToast('Hard-block: luar_kota wajib lunas sebelum kirim', 'error');
+        return;
+      }
+      n.statusKirim = 'terkirim';
+      saveState();
+      showToast(`${notaId} ditandai terkirim`, 'success');
+      render();
+    }
+
+    function cetakNota(notaId) {
+      const n = state.notas.find(x => x.id === notaId);
+      if (!n) return;
+      openModal(`Cetak Nota A5 — ${n.id}`, `
+        <div class="text-xs space-y-2">
+          <div class="font-bold text-sm">${state.brand.nama} · ${n.id}</div>
+          <div>Pelanggan: ${n.pelanggan} (${n.zona}) · Status: ${n.statusBayar}</div>
+          <div class="border-t pt-2 space-y-1">${n.items.map(i => `<div class="flex justify-between"><span>${i.nama} x${i.qty}</span><span class="font-mono">${formatRp(i.qty * i.harga)}</span></div>`).join('')}</div>
+          <div class="border-t pt-2 flex justify-between font-bold"><span>Total</span><span class="font-mono">${formatRp(n.total)}</span></div>
+          <button type="button" onclick="window.print()" class="mt-3 px-4 py-2 rounded-xl bg-navy text-white font-bold">Print Sekarang</button>
+        </div>
+      `);
+    }
+
+    function renderReseller(el) {
+      const tab = state.activeTab.reseller || 'data';
+      if (tab === 'data') {
+        el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-3">
+          <div class="flex justify-between items-center"><h3 class="text-sm font-bold">Data Mitra Reseller</h3><button type="button" onclick="addResellerPrompt()" class="px-3 py-2 rounded-xl bg-butter text-white text-xs font-bold">+ Reseller</button></div>
+          ${state.reseller.map(r => `<div class="border border-slate-200 dark:border-white/10 rounded-xl p-3 flex flex-wrap justify-between gap-2 text-xs">
+            <div><b>${r.nama}</b> <span class="font-mono">(${r.kode})</span> · ${r.zona} · ${r.kontak}</div>
+            <div class="flex gap-2">
+              <button type="button" onclick="openEditReseller('${r.kode}')" class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-white/10 font-semibold">Edit</button>
+              <button type="button" onclick="openRiwayatReseller('${r.kode}')" class="px-2.5 py-1 rounded-lg bg-navy text-white font-semibold">Riwayat & Piutang</button>
+            </div>
+          </div>`).join('')}
+        </div>`;
+        return;
+      }
+      const ambang = state.periodeParams[state.periode]?.ambangPcs || 35;
+      const nom = state.periodeParams[state.periode]?.nominalCashback || 50000;
+      el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-2 text-xs">
+        <h3 class="text-sm font-bold">Poin & Cashback (Ambang ${ambang} pcs → ${formatRp(nom)})</h3>
+        ${state.reseller.map(r => {
+          const pcs = state.notas.filter(n => n.resellerKode === r.kode).reduce((s, n) => s + n.items.reduce((a, b) => a + b.qty, 0), 0);
+          const cb = Math.floor(pcs / ambang) * nom;
+          return `<div class="border border-slate-200 dark:border-white/10 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
+            <span><b>${r.nama}</b> · ${pcs} pcs · Status: <b>${r.cashbackStatus}</b></span>
+            <div class="flex items-center gap-2">
+              <span class="font-mono font-bold">${formatRp(cb)}</span>
+              ${r.cashbackStatus !== 'dibayar' ? `<button type="button" onclick="advanceCashbackStatus('${r.kode}')" class="px-2.5 py-1 rounded-lg bg-butter text-white font-semibold">Verifikasi / Lanjut</button>` : ''}
+            </div>
+          </div>`;
+        }).join('')}
+      </div>`;
+    }
+
+    function addResellerPrompt() {
+      openModal('Tambah Mitra Reseller', `
+        <form onsubmit="submitReseller(event)" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <input name="kode" required value="RS-0${state.reseller.length + 1}" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="Kode" />
+            <input name="nama" required class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="Nama Reseller" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input name="kontak" required class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="No. WA / Kontak" />
+            <select name="zona" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">
+              <option value="dalam_kota">dalam_kota</option>
+              <option value="luar_kota">luar_kota</option>
+            </select>
+          </div>
+          <input name="alamat" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="Alamat lengkap" />
+          <label class="flex items-center gap-2"><input type="checkbox" name="dropship" class="rounded" /> Aktifkan status dropship</label>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-butter text-white font-bold">Simpan Reseller</button>
+        </form>
+      `, 'max-w-lg');
+    }
+
+    function submitReseller(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.reseller.push({
+        kode: String(fd.get('kode')).trim(),
+        nama: String(fd.get('nama')).trim(),
+        kontak: String(fd.get('kontak')).trim(),
+        alamat: String(fd.get('alamat') || '').trim(),
+        zona: fd.get('zona'),
+        dropship: Boolean(fd.get('dropship')),
+        cashbackStatus: 'terhitung',
+      });
+      addAudit(`Tambah reseller ${fd.get('kode')}`);
+      saveState();
+      closeModal();
+      showToast('Reseller baru ditambahkan', 'success');
+      render();
+    }
+
+    function openEditReseller(kode) {
+      const r = state.reseller.find(x => x.kode === kode);
+      if (!r) return;
+      openModal(`Edit Reseller — ${r.kode}`, `
+        <form onsubmit="submitEditReseller(event, '${r.kode}')" class="space-y-3 text-xs">
+          <input name="nama" required value="${r.nama}" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <div class="grid grid-cols-2 gap-2">
+            <input name="kontak" required value="${r.kontak}" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <select name="zona" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">
+              <option value="dalam_kota" ${r.zona === 'dalam_kota' ? 'selected' : ''}>dalam_kota</option>
+              <option value="luar_kota" ${r.zona === 'luar_kota' ? 'selected' : ''}>luar_kota</option>
+            </select>
+          </div>
+          <input name="alamat" value="${r.alamat || ''}" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <label class="flex items-center gap-2"><input type="checkbox" name="dropship" ${r.dropship ? 'checked' : ''} class="rounded" /> Dropship</label>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-navy text-white font-bold">Perbarui Reseller</button>
+        </form>
+      `, 'max-w-lg');
+    }
+
+    function submitEditReseller(e, kode) {
+      e.preventDefault();
+      const r = state.reseller.find(x => x.kode === kode);
+      if (!r) return;
+      const fd = new FormData(e.target);
+      r.nama = String(fd.get('nama')).trim();
+      r.kontak = String(fd.get('kontak')).trim();
+      r.alamat = String(fd.get('alamat') || '').trim();
+      r.zona = fd.get('zona');
+      r.dropship = Boolean(fd.get('dropship'));
+      addAudit(`Edit reseller ${kode}`);
+      saveState();
+      closeModal();
+      showToast('Data reseller diperbarui', 'success');
+      render();
+    }
+
+    function advanceCashbackStatus(kode) {
+      const r = state.reseller.find(x => x.kode === kode);
+      if (!r) return;
+      const flow = ['terhitung', 'terverifikasi', 'dibayar'];
+      const idx = flow.indexOf(r.cashbackStatus || 'terhitung');
+      if (idx < flow.length - 1) {
+        r.cashbackStatus = flow[idx + 1];
+        addAudit(`Cashback ${kode} → ${r.cashbackStatus}`);
+        saveState();
+        showToast(`Status cashback ${kode}: ${r.cashbackStatus}`, 'success');
+        render();
+      }
+    }
+
+    function openRiwayatReseller(kode) {
+      const r = state.reseller.find(x => x.kode === kode);
+      const list = state.notas.filter(n => n.resellerKode === kode);
+      const piutang = list.reduce((s, n) => s + Math.max(0, n.total - n.dibayar), 0);
+      openModal(`Riwayat — ${r?.nama || kode}`, `
+        <div class="text-xs space-y-2">
+          <div>Total Piutang: <b class="font-mono text-amber-600">${formatRp(piutang)}</b></div>
+          ${list.length ? list.map(n => `<div class="p-2 rounded-lg bg-slate-100 dark:bg-white/5 flex justify-between"><span class="font-mono">${n.id}</span><span>${formatRp(n.total)} (${n.statusBayar})</span></div>`).join('') : '<div class="text-slate-500">Belum ada nota.</div>'}
+        </div>
+      `, 'max-w-xl');
+    }
+
+    function renderStok(el) {
+      const tab = state.activeTab.stok || 'posisi';
+      if (tab === 'masuk') {
+        el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-3 text-xs">
+          <h3 class="text-sm font-bold">Input Masuk / Retur (SSOT Append-Only)</h3>
+          <form onsubmit="submitMutasiStok(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <select name="sku" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">${state.produk.map(p => `<option value="${p.sku}">${p.sku} - ${p.nama}</option>`).join('')}</select>
+            <select name="jenis" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border"><option value="Stok_Masuk">Stok_Masuk</option><option value="Cacat">Cacat</option><option value="retur_supplier">retur_supplier</option></select>
+            <input name="supplier" placeholder="Supplier (contoh: PT Purnama)" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <input name="suratJalan" placeholder="No. Surat Jalan" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <input type="number" name="qty" min="1" value="20" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <button type="submit" class="py-2.5 rounded-xl bg-butter text-white font-bold">Catat Mutasi</button>
+          </form>
+        </div>`;
+        return;
+      }
+      el.innerHTML = `<div class="glass rounded-2xl p-4 overflow-x-auto text-xs">
+        <h3 class="text-sm font-bold mb-3">v_posisi_stok</h3>
+        <table class="w-full text-left">
+          <thead class="border-b border-slate-200 dark:border-white/10 text-slate-500"><tr><th class="py-2">SKU</th><th class="py-2">Produk</th><th class="py-2">Masuk</th><th class="py-2">Cacat</th><th class="py-2">Gudang</th><th class="py-2">Terpesan</th><th class="py-2">Ready</th></tr></thead>
+          <tbody>${state.produk.map(p => {
+            const s = getStokPosisi(p.sku);
+            return `<tr class="border-b border-slate-100 dark:border-white/5"><td class="py-1.5 font-mono">${p.sku}</td><td class="py-1.5">${p.nama}</td><td class="py-1.5 font-mono">${s.masuk}</td><td class="py-1.5 font-mono">${s.cacat}</td><td class="py-1.5 font-mono">${s.gudang}</td><td class="py-1.5 font-mono">${s.terpesan}</td><td class="py-1.5 font-mono font-bold text-emerald-600">${s.ready}</td></tr>`;
+          }).join('')}</tbody>
+        </table>
+        <div class="mt-5 pt-4 border-t border-slate-200 dark:border-white/10 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-extrabold">Ledger mutasi_stok (Append-Only)</h4>
+            <div class="flex flex-wrap gap-2">
+              <input id="ledgerSearch" oninput="filterLedgerRows()" placeholder="Cari SKU / supplier / SJ..." class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border" />
+              <select id="ledgerJenis" onchange="filterLedgerRows()" class="px-2.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 border">
+                <option value="ALL">Semua Jenis</option>
+                <option value="Stok_Masuk">Stok_Masuk</option>
+                <option value="Cacat">Cacat</option>
+                <option value="retur_supplier">retur_supplier</option>
+              </select>
+            </div>
+          </div>
+          <div id="ledgerList" class="space-y-1.5">
+            ${state.mutasiStok.map(m => `<div class="ledger-row p-2 rounded-xl bg-slate-100/80 dark:bg-white/5 flex flex-wrap justify-between gap-2" data-jenis="${m.jenis}" data-text="${`${m.sku} ${m.supplier} ${m.suratJalan} ${m.catatan}`.toLowerCase()}">
+              <span><span class="font-mono font-bold">${m.id}</span> · ${m.tanggal} · <span class="font-mono">${m.sku}</span> · <b>${m.jenis}</b> (${m.qty} pcs)</span>
+              <span class="text-slate-500">Supplier: ${m.supplier || '-'} · SJ: ${m.suratJalan || '-'}</span>
+            </div>`).join('')}
+          </div>
+        </div>
+      </div>`;
+    }
+
+    function filterLedgerRows() {
+      const q = (document.getElementById('ledgerSearch')?.value || '').trim().toLowerCase();
+      const jenis = document.getElementById('ledgerJenis')?.value || 'ALL';
+      document.querySelectorAll('#ledgerList .ledger-row').forEach(row => {
+        const matchJ = jenis === 'ALL' || row.dataset.jenis === jenis;
+        const matchQ = !q || (row.dataset.text || '').includes(q);
+        row.classList.toggle('hidden', !(matchJ && matchQ));
+      });
+    }
+
+    function submitMutasiStok(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const sku = fd.get('sku');
+      const jenis = fd.get('jenis');
+      const qty = Number(fd.get('qty') || 0);
+      const prod = state.produk.find(p => p.sku === sku);
+      if (prod) {
+        if (jenis === 'Stok_Masuk') prod.stokMasuk += qty;
+        if (jenis === 'Cacat') prod.cacat += qty;
+        if (jenis === 'retur_supplier') prod.stokMasuk = Math.max(0, prod.stokMasuk - qty);
+      }
+      state.mutasiStok.unshift({ id: `MT-${Date.now()}`, tanggal: new Date().toISOString().slice(0, 10), sku, jenis, qty, supplier: fd.get('supplier') || '-', suratJalan: fd.get('suratJalan') || '-', catatan: 'Input manual' });
+      saveState();
+      showToast('Mutasi stok tercatat', 'success');
+      setMenu('stok', 'posisi');
+    }
+
+    function renderKatalog(el) {
+      const categories = ['Semua', ...Array.from(new Set(state.produk.map(p => p.kategori || 'Lainnya')))];
+      const q = (katalogFilter.query || '').trim().toLowerCase();
+
+      const filtered = state.produk.filter(p => {
+        const matchKat = katalogFilter.kategori === 'Semua' || (p.kategori || 'Lainnya') === katalogFilter.kategori;
+        const matchQ = !q || p.sku.toLowerCase().includes(q) || p.nama.toLowerCase().includes(q) || (p.gramasi || '').toLowerCase().includes(q);
+        return matchKat && matchQ;
+      });
+
+      const grouped = filtered.reduce((acc, p) => {
+        const kat = p.kategori || 'Lainnya';
+        if (!acc[kat]) acc[kat] = [];
+        acc[kat].push(p);
+        return acc;
+      }, {});
+
+      const orderedCats = katalogFilter.kategori === 'Semua'
+        ? Object.keys(grouped)
+        : [katalogFilter.kategori].filter(k => grouped[k]);
+
+      el.innerHTML = `
+        <div class="glass rounded-2xl p-4 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${categories.map(kat => {
+                const count = kat === 'Semua'
+                  ? state.produk.length
+                  : state.produk.filter(p => (p.kategori || 'Lainnya') === kat).length;
+                const active = katalogFilter.kategori === kat;
+                return `<button type="button" onclick="setKatalogKategori('${kat}')" class="px-3 py-1.5 rounded-xl text-xs font-bold transition ${active ? 'bg-butter text-white shadow-sm' : 'bg-slate-200/70 dark:bg-white/10 hover:opacity-90'}">
+                  ${kat} <span class="font-mono opacity-80">(${count})</span>
+                </button>`;
               }).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
+            </div>
 
-    window.cairkanCashback = function(resellerId, nominal) {
-      const r = getReseller(resellerId);
-      const akun = state.akun_kas.find(a => a.id === 'KAS-BCA') || state.akun_kas[0];
-      if (akun) akun.saldo -= nominal;
-      state.buku_kas.unshift({ id: uid('BK'), tanggal: new Date().toISOString().slice(0, 10), akun_id: akun ? akun.id : 'KAS-BCA', tipe: 'keluar', nominal, ket: `Pencairan Cashback: ${r.nama}` });
-      logAudit('CASHBACK_PAID', `Pencairan cashback ${r.nama}: ${fmtRp(nominal)}`);
-      toast(`Cashback ${r.nama} (${fmtRp(nominal)}) dicairkan!`);
-      renderPage();
-    };
-
-    // =========================================================================
-    // MENU 9: BANK KONTEN
-    // =========================================================================
-    function viewKontenCopyWA() {
-      const teks = `Halo Kak! Open PO *Purnama Butter Cookies* Ramadan ${state.periode} 🎉\nVarian favorit: Hardtop Super, Paket Lebaran Isi 6, & Nastar Tabung.\nCashback Rp50.000 tiap kelipatan 35 pcs!`;
-      return `
-        <div class="glass-card p-5 space-y-3 text-xs">
-          <h3 class="font-bold text-sm">Template Broadcast WhatsApp</h3>
-          <textarea id="waCopyBox" rows="5" class="w-full p-3 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);">${teks}</textarea>
-          <button onclick="copyText('waCopyBox')" class="px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Salin Teks WA</button>
-        </div>
-      `;
-    }
-
-    function viewKontenPromptFlow() {
-      const prompt = `Vertical 9:16 commercial product video of golden Indonesian butter cookies (nastar and kaastengels) in clear jars on a warm wooden table, soft Ramadan morning sunlight, slow cinematic push-in shot, crisp texture detail.`;
-      return `
-        <div class="glass-card p-5 space-y-3 text-xs">
-          <h3 class="font-bold text-sm">Prompt Video Google Flow (9:16)</h3>
-          <textarea id="flowBox" rows="4" class="w-full p-3 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);">${prompt}</textarea>
-          <button onclick="copyText('flowBox')" class="px-4 py-2 rounded-xl bg-slate-900 text-white font-semibold">Salin Prompt</button>
-        </div>
-      `;
-    }
-
-    window.copyText = function(id) {
-      const el = document.getElementById(id);
-      el.select();
-      document.execCommand('copy');
-      toast('Teks berhasil disalin ke clipboard!');
-    };
-
-    // =========================================================================
-    // MENU 10: ARSIP & CADANGAN
-    // =========================================================================
-    function viewArsip() {
-      return `
-        <div class="glass-card p-5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h3 class="font-bold text-sm">Laporan Visual 2 Halaman &amp; Backup Data</h3>
-            <p class="text-xs" style="color: var(--text-muted);">Unduh rekap pembukuan periode dalam format Excel (.xlsx), JSON, atau cetak PDF.</p>
+            <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+              <button type="button" onclick="openAddProdukModal()" class="px-3 py-1.5 rounded-xl bg-butter text-white text-xs font-bold">+ Tambah Produk</button>
+              <input type="search" value="${katalogFilter.query}" oninput="setKatalogQuery(this.value)" placeholder="Cari SKU / nama produk..." class="flex-1 sm:w-56 px-3 py-1.5 rounded-xl text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10" />
+              <div class="inline-flex rounded-xl bg-slate-200/70 dark:bg-white/10 p-0.5 text-xs font-bold">
+                <button type="button" onclick="setKatalogView('grid')" class="px-2.5 py-1 rounded-lg ${katalogFilter.view === 'grid' ? 'bg-navy text-white dark:bg-butter' : ''}">Kartu</button>
+                <button type="button" onclick="setKatalogView('table')" class="px-2.5 py-1 rounded-lg ${katalogFilter.view === 'table' ? 'bg-navy text-white dark:bg-butter' : ''}">Tabel</button>
+              </div>
+            </div>
           </div>
+
+          ${orderedCats.length === 0
+            ? `<div class="text-center py-10 text-xs text-slate-500">Tidak ada produk yang cocok dengan filter kategori atau pencarian.</div>`
+            : orderedCats.map(kat => {
+              const items = grouped[kat] || [];
+              return `
+                <section class="space-y-2.5 pt-2 border-t border-slate-200/70 dark:border-white/10 first:border-t-0 first:pt-0">
+                  <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold flex items-center gap-2">
+                      <span class="w-2 h-2 rounded-full bg-butter"></span>
+                      <span>${kat}</span>
+                    </h3>
+                    <span class="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-amber-500/15 text-amber-700 dark:text-amber-300">${items.length} SKU</span>
+                  </div>
+
+                  ${katalogFilter.view === 'table'
+                    ? `<div class="overflow-x-auto">
+                        <table class="w-full text-xs text-left">
+                          <thead class="border-b border-slate-200 dark:border-white/10 text-slate-500">
+                            <tr><th class="py-2">SKU</th><th class="py-2">Produk</th><th class="py-2">Gramasi</th><th class="py-2">Reseller</th><th class="py-2">Ecer</th><th class="py-2">Ready</th></tr>
+                          </thead>
+                          <tbody>
+                            ${items.map(p => `<tr class="border-b border-slate-100 dark:border-white/5">
+                              <td class="py-2 font-mono font-semibold">${p.sku}</td>
+                              <td class="py-2 font-semibold">${p.nama}</td>
+                              <td class="py-2 font-mono">${p.gramasi}</td>
+                              <td class="py-2 font-mono">${formatRp(p.hargaReseller)}</td>
+                              <td class="py-2 font-mono">${formatRp(p.hargaEcer)}</td>
+                              <td class="py-2 font-mono font-bold text-emerald-600">${getStokPosisi(p.sku).ready}</td>
+                            </tr>`).join('')}
+                          </tbody>
+                        </table>
+                      </div>`
+                    : `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                        ${items.map(p => `<div class="glass rounded-2xl p-3 space-y-2">
+                          <img src="${p.fotoUrl}" alt="${p.nama}" onerror="this.src='https://placehold.co/320x200/FEF3C7/92400E?text=SKU'" class="w-full h-28 object-cover rounded-xl" />
+                          <div class="text-[11px] font-mono text-amber-700 dark:text-amber-300">${p.sku} · ${p.gramasi}</div>
+                          <div class="text-sm font-bold truncate">${p.nama}</div>
+                          <div class="text-xs font-mono">Reseller: ${formatRp(p.hargaReseller)} · Ready: <b>${getStokPosisi(p.sku).ready}</b></div>
+                          <div class="pt-1 flex justify-end"><button type="button" onclick="openEditProdukModal('${p.sku}')" class="px-2.5 py-1 rounded-lg bg-slate-200/80 dark:bg-white/10 text-[11px] font-bold">Edit / Foto</button></div>
+                        </div>`).join('')}
+                      </div>`
+                  }
+                </section>
+              `;
+            }).join('')}
+        </div>
+      `;
+    }
+
+    function openAddProdukModal() {
+      openModal('Tambah Produk Baru', `
+        <form onsubmit="submitAddProduk(event)" class="space-y-3 text-xs">
+          <div class="grid grid-cols-2 gap-2">
+            <input name="sku" required value="PBC-${String(state.produk.length + 1).padStart(2, '0')}" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="SKU" />
+            <select name="kategori" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">
+              <option value="Classic">Classic</option>
+              <option value="Signature">Signature</option>
+              <option value="Hampers">Hampers</option>
+            </select>
+          </div>
+          <input name="nama" required class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="Nama produk" />
+          <div class="grid grid-cols-3 gap-2">
+            <input name="gramasi" value="250g" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="Gramasi" />
+            <input type="number" name="hpp" value="28000" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="HPP" />
+            <input type="number" name="hargaReseller" value="38000" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="Harga Reseller" />
+          </div>
+          <input type="number" name="hargaEcer" value="46000" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" placeholder="Harga Ecer" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-butter text-white font-bold">Simpan Produk</button>
+        </form>
+      `, 'max-w-lg');
+    }
+
+    function submitAddProduk(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const sku = String(fd.get('sku')).trim().toUpperCase();
+      state.produk.push({
+        sku,
+        kategori: fd.get('kategori'),
+        nama: String(fd.get('nama')).trim(),
+        gramasi: String(fd.get('gramasi') || '250g').trim(),
+        hpp: Number(fd.get('hpp') || 0),
+        hargaReseller: Number(fd.get('hargaReseller') || 0),
+        hargaEcer: Number(fd.get('hargaEcer') || 0),
+        stokMasuk: 0,
+        cacat: 0,
+        stokDititip: 0,
+        fotoUrl: `https://placehold.co/320x200/FEF3C7/92400E?text=${encodeURIComponent(sku)}`,
+      });
+      addAudit(`Tambah produk ${sku}`);
+      saveState();
+      closeModal();
+      showToast(`Produk ${sku} ditambahkan`, 'success');
+      render();
+    }
+
+    function openEditProdukModal(sku) {
+      const p = state.produk.find(x => x.sku === sku);
+      if (!p) return;
+      openModal(`Edit Produk — ${p.sku}`, `
+        <form onsubmit="submitEditProduk(event, '${p.sku}')" class="space-y-3 text-xs">
+          <input name="nama" required value="${p.nama}" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <div class="grid grid-cols-3 gap-2">
+            <input type="number" name="hpp" value="${p.hpp}" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <input type="number" name="hargaReseller" value="${p.hargaReseller}" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <input type="number" name="hargaEcer" value="${p.hargaEcer}" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          </div>
+          <label class="block text-slate-500">Upload Foto Produk (FileReader)</label>
+          <input id="editFotoFile" type="file" accept="image/*" class="w-full p-2 rounded-xl bg-white dark:bg-slate-900 border" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-navy text-white font-bold">Simpan Perubahan</button>
+        </form>
+      `, 'max-w-lg');
+    }
+
+    function submitEditProduk(e, sku) {
+      e.preventDefault();
+      const p = state.produk.find(x => x.sku === sku);
+      if (!p) return;
+      const fd = new FormData(e.target);
+      p.nama = String(fd.get('nama')).trim();
+      p.hpp = Number(fd.get('hpp') || p.hpp);
+      p.hargaReseller = Number(fd.get('hargaReseller') || p.hargaReseller);
+      p.hargaEcer = Number(fd.get('hargaEcer') || p.hargaEcer);
+
+      const file = document.getElementById('editFotoFile')?.files?.[0];
+      const finish = () => {
+        addAudit(`Edit produk ${sku}`);
+        saveState();
+        closeModal();
+        showToast(`Produk ${sku} diperbarui`, 'success');
+        render();
+      };
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = () => { p.fotoUrl = String(reader.result); finish(); };
+        reader.readAsDataURL(file);
+      } else {
+        finish();
+      }
+    }
+
+    function setKatalogKategori(kat) {
+      katalogFilter.kategori = kat;
+      render();
+    }
+
+    function setKatalogQuery(q) {
+      katalogFilter.query = q;
+      render();
+    }
+
+    function setKatalogView(view) {
+      katalogFilter.view = view;
+      render();
+    }
+
+    function renderKonsinyasi(el) {
+      el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold">Konsinyasi & Opname H-15</h3>
+          <div class="flex gap-2">
+            <button type="button" onclick="openTambahTokoModal()" class="px-3 py-1.5 rounded-xl bg-butter text-white font-bold">+ Tambah Toko</button>
+            <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-xl bg-navy text-white font-semibold">Cetak Form Opname</button>
+          </div>
+        </div>
+        ${state.tokoKonsinyasi.map(t => `<div class="border border-slate-200 dark:border-white/10 rounded-xl p-3 flex flex-wrap justify-between items-center gap-2">
+          <div><b>${t.nama}</b> · ${t.alamat || '-'} · Setoran: <span class="font-mono font-bold text-emerald-600">${formatRp(t.setoran)}</span></div>
+          <div class="flex gap-2">
+            <button type="button" onclick="openSetoranKonsinyasi('${t.id}')" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 text-white font-bold">+ Setoran</button>
+            <button type="button" onclick="openOpnameKonsinyasi('${t.id}')" class="px-2.5 py-1.5 rounded-xl bg-slate-200 dark:bg-white/10 font-bold">Opname H-15</button>
+          </div>
+        </div>`).join('')}
+      </div>`;
+    }
+
+    function openTambahTokoModal() {
+      openModal('Tambah Toko Konsinyasi', `
+        <form onsubmit="submitToko(event)" class="space-y-3 text-xs">
+          <input name="nama" required placeholder="Nama toko / minimarket" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <input name="alamat" placeholder="Alamat toko" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-butter text-white font-bold">Simpan Toko</button>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitToko(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      state.tokoKonsinyasi.push({ id: `TK-0${state.tokoKonsinyasi.length + 1}`, nama: String(fd.get('nama')).trim(), alamat: String(fd.get('alamat') || '').trim(), status: 'aktif', setoran: 0, items: [] });
+      saveState();
+      closeModal();
+      showToast('Toko konsinyasi ditambahkan', 'success');
+      render();
+    }
+
+    function openSetoranKonsinyasi(tokoId) {
+      openModal('Catat Setoran Konsinyasi', `
+        <form onsubmit="submitSetoranKonsinyasi(event, '${tokoId}')" class="space-y-3 text-xs">
+          <input type="number" name="nominal" min="1" required placeholder="Nominal setoran (Rp)" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <select name="akunId" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border">${state.akunKas.map(k => `<option value="${k.id}">${k.nama}</option>`).join('')}</select>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white font-bold">Masuk ke Kas</button>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitSetoranKonsinyasi(e, tokoId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const nominal = Number(fd.get('nominal') || 0);
+      const toko = state.tokoKonsinyasi.find(t => t.id === tokoId);
+      const kas = state.akunKas.find(k => k.id === fd.get('akunId'));
+      if (toko) toko.setoran += nominal;
+      if (kas) kas.saldo += nominal;
+      state.bukuKas.unshift({ id: `BK-${Date.now()}`, tanggal: new Date().toISOString().slice(0, 10), akunId: kas?.id || 'KAS-TUNAI', tipe: 'masuk', kategori: 'Setoran Konsinyasi', nominal, catatan: toko?.nama || tokoId });
+      saveState();
+      closeModal();
+      showToast(`Setoran ${formatRp(nominal)} tercatat`, 'success');
+      render();
+    }
+
+    function openOpnameKonsinyasi(tokoId) {
+      const toko = state.tokoKonsinyasi.find(t => t.id === tokoId);
+      if (!toko) return;
+      const it = toko.items[0] || { sku: 'PBC-01', dititip: 20, laku: 0, retur: 0 };
+      openModal(`Opname H-15 — ${toko.nama}`, `
+        <form onsubmit="submitOpnameKonsinyasi(event, '${tokoId}')" class="space-y-3 text-xs">
+          <div>SKU: <span class="font-mono font-bold">${it.sku}</span> · Dititip: <b>${it.dititip}</b></div>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="space-y-1"><span>Qty Laku</span><input type="number" name="laku" min="0" value="${it.laku}" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" /></label>
+            <label class="space-y-1"><span>Qty Retur</span><input type="number" name="retur" min="0" value="${it.retur}" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" /></label>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl bg-navy text-white font-bold">Simpan Opname</button>
+        </form>
+      `, 'max-w-md');
+    }
+
+    function submitOpnameKonsinyasi(e, tokoId) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const toko = state.tokoKonsinyasi.find(t => t.id === tokoId);
+      if (!toko) return;
+      if (!toko.items.length) toko.items.push({ sku: 'PBC-01', dititip: 20, laku: 0, retur: 0 });
+      toko.items[0].laku = Number(fd.get('laku') || 0);
+      toko.items[0].retur = Number(fd.get('retur') || 0);
+      addAudit(`Opname H-15 ${toko.nama}`);
+      saveState();
+      closeModal();
+      showToast('Opname H-15 tersimpan', 'success');
+      render();
+    }
+
+    function renderKeuangan(el) {
+      const tab = state.activeTab.keuangan || 'kas';
+      if (tab === 'kas') {
+        el.innerHTML = `<div class="space-y-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${state.akunKas.map(k => `<div class="glass rounded-2xl p-4"><div class="text-slate-500">${k.nama}</div><div class="text-xl font-extrabold font-mono mt-1">${formatRp(k.saldo)}</div></div>`).join('')}
+          </div>
+          <form onsubmit="submitMutasiKas(event)" class="glass rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <select name="dari" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">${state.akunKas.map(k => `<option value="${k.id}">Dari: ${k.nama}</option>`).join('')}</select>
+            <select name="ke" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">${state.akunKas.map(k => `<option value="${k.id}">Ke: ${k.nama}</option>`).join('')}</select>
+            <input type="number" name="nominal" min="1" required placeholder="Nominal (Rp)" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <button type="submit" class="py-2.5 rounded-xl bg-navy text-white font-bold">Mutasi Antar Kas</button>
+          </form>
+        </div>`;
+        return;
+      }
+      if (tab === 'opex') {
+        el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-4 text-xs">
+          <form onsubmit="submitOpex(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <input name="kategori" required placeholder="Kategori OPEX" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <select name="akunId" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">${state.akunKas.map(k => `<option value="${k.id}">${k.nama}</option>`).join('')}</select>
+            <input type="number" name="nominal" min="1" required placeholder="Nominal (Rp)" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <button type="submit" class="py-2.5 rounded-xl bg-butter text-white font-bold">+ Catat OPEX</button>
+          </form>
+          <form onsubmit="submitBayarSupplier(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-3 border-t border-slate-200 dark:border-white/10">
+            <input name="supplier" required placeholder="Nama Supplier" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <select name="akunId" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border">${state.akunKas.map(k => `<option value="${k.id}">${k.nama}</option>`).join('')}</select>
+            <input type="number" name="nominal" min="1" required placeholder="Nominal Bayar (Rp)" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <button type="submit" class="py-2.5 rounded-xl bg-navy text-white font-bold">+ Pembayaran Supplier</button>
+          </form>
+          <div class="space-y-1">${state.opex.map(o => `<div class="p-2 rounded-xl bg-slate-100 dark:bg-white/5 flex justify-between"><span>OPEX · ${o.kategori}</span><span class="font-mono">${formatRp(o.nominal)}</span></div>`).join('')}</div>
+        </div>`;
+        return;
+      }
+      el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-2 text-xs">
+        <h3 class="text-sm font-bold">Pencairan Cashback Reseller</h3>
+        ${state.reseller.map(r => `<div class="border border-slate-200 dark:border-white/10 rounded-xl p-3 flex justify-between items-center">
+          <div><b>${r.nama}</b> · Status: <b>${r.cashbackStatus}</b></div>
+          ${r.cashbackStatus === 'terverifikasi' ? `<button type="button" onclick="cairkanCashback('${r.kode}')" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold">Cairkan ${formatRp(state.periodeParams[state.periode]?.nominalCashback || 50000)}</button>` : '<span class="text-slate-400">Menunggu verifikasi / sudah dibayar</span>'}
+        </div>`).join('')}
+      </div>`;
+    }
+
+    function submitMutasiKas(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const dari = state.akunKas.find(k => k.id === fd.get('dari'));
+      const ke = state.akunKas.find(k => k.id === fd.get('ke'));
+      const nominal = Number(fd.get('nominal') || 0);
+      if (!dari || !ke || dari.id === ke.id || dari.saldo < nominal) {
+        showToast('Periksa akun asal/tujuan atau saldo kas', 'error');
+        return;
+      }
+      dari.saldo -= nominal;
+      ke.saldo += nominal;
+      state.bukuKas.unshift({ id: `BK-${Date.now()}`, tanggal: new Date().toISOString().slice(0, 10), akunId: dari.id, tipe: 'transfer', kategori: `Mutasi ke ${ke.nama}`, nominal, catatan: `${dari.id} → ${ke.id}` });
+      saveState();
+      showToast('Mutasi antar kas berhasil', 'success');
+      render();
+    }
+
+    function submitOpex(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const nominal = Number(fd.get('nominal') || 0);
+      const kas = state.akunKas.find(k => k.id === fd.get('akunId'));
+      if (kas) kas.saldo = Math.max(0, kas.saldo - nominal);
+      state.opex.unshift({ id: `OPX-${Date.now()}`, periode: state.periode, tanggal: new Date().toISOString().slice(0, 10), akunId: kas?.id || 'KAS-TUNAI', kategori: fd.get('kategori'), nominal, catatan: 'OPEX' });
+      saveState();
+      showToast('OPEX tercatat', 'success');
+      render();
+    }
+
+    function submitBayarSupplier(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const nominal = Number(fd.get('nominal') || 0);
+      const kas = state.akunKas.find(k => k.id === fd.get('akunId'));
+      if (kas) kas.saldo = Math.max(0, kas.saldo - nominal);
+      state.pembayaranSupplier.unshift({ id: `SUP-${Date.now()}`, tanggal: new Date().toISOString().slice(0, 10), supplier: fd.get('supplier'), akunId: kas?.id || 'KAS-TUNAI', nominal });
+      saveState();
+      showToast('Pembayaran supplier tercatat', 'success');
+      render();
+    }
+
+    function cairkanCashback(kode) {
+      const r = state.reseller.find(x => x.kode === kode);
+      const kas = state.akunKas[0];
+      const nom = state.periodeParams[state.periode]?.nominalCashback || 50000;
+      if (!r || !kas) return;
+      kas.saldo = Math.max(0, kas.saldo - nom);
+      r.cashbackStatus = 'dibayar';
+      state.bukuKas.unshift({ id: `BK-${Date.now()}`, tanggal: new Date().toISOString().slice(0, 10), akunId: kas.id, tipe: 'keluar', kategori: 'Cashback Reseller', nominal: nom, catatan: r.nama });
+      saveState();
+      showToast(`Cashback ${r.nama} dicairkan`, 'success');
+      render();
+    }
+
+    function renderKonten(el) {
+      const tab = state.activeTab.konten || 'wa';
+      el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap justify-between items-center gap-2">
+          <h3 class="text-sm font-bold">Bank Konten — ${tab === 'wa' ? 'Teks Broadcast WA' : 'Prompt Video Flow 9:16'}</h3>
+          <button type="button" onclick="generateKontenDraft('${tab}')" class="px-3 py-1.5 rounded-xl bg-butter text-white font-bold">+ Generate & Simpan Draf</button>
+        </div>
+        ${state.konten.map(k => `<div class="border border-slate-200 dark:border-white/10 rounded-xl p-3 flex justify-between items-start gap-2">
+          <div><b>${k.judul}</b><p class="mt-1 text-slate-600 dark:text-slate-300">${k.isi}</p></div>
+          <button type="button" onclick="hapusKonten('${k.id}')" class="text-rose-600 font-bold">Hapus</button>
+        </div>`).join('')}
+      </div>`;
+    }
+
+    function generateKontenDraft(tipe) {
+      const isi = tipe === 'wa'
+        ? `Assalamu'alaikum Kak! Batch ${state.periode} Purnama Butter Cookies sudah siap PO. Packing aman & harga reseller spesial.`
+        : `Vertical 9:16 cinematic shot of golden butter cookies on marble table, warm bakery lighting, crisp crumb texture, no text overlay.`;
+      state.konten.unshift({ id: `KT-${Date.now()}`, tipe, judul: `Draf ${tipe.toUpperCase()} (${state.periode})`, isi });
+      saveState();
+      showToast('Draf konten tersimpan', 'success');
+      render();
+    }
+
+    function hapusKonten(id) {
+      state.konten = state.konten.filter(k => k.id !== id);
+      saveState();
+      render();
+    }
+
+    function renderArsip(el) {
+      el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-4 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold">Arsip & Cadangan</h3>
           <div class="flex flex-wrap gap-2">
-            <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold">Cetak / Save PDF</button>
-            <button onclick="exportExcel()" class="px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs font-semibold">Export Excel (.xlsx)</button>
-            <button onclick="exportJson()" class="px-4 py-2 rounded-xl border text-xs font-semibold" style="border-color: var(--border-subtle);">Backup JSON</button>
+            <button type="button" onclick="kunciTutupMusim()" class="px-3.5 py-2 rounded-xl bg-amber-600 text-white font-bold">Kunci Tutup Musim H-10</button>
+            <button type="button" onclick="exportBackupJSON()" class="px-3.5 py-2 rounded-xl bg-slate-700 text-white font-bold">Backup JSON</button>
+            <button type="button" onclick="exportExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 text-white font-bold">Export Excel (.xlsx)</button>
+            <button type="button" onclick="window.print()" class="px-3.5 py-2 rounded-xl bg-navy text-white font-bold">Cetak PDF 2 Halaman</button>
           </div>
         </div>
-        <div class="glass-card p-5 overflow-x-auto">
-          <h3 class="font-bold text-sm mb-3">Audit Trail (Riwayat Perubahan)</h3>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="border-b text-left" style="border-color: var(--border-subtle); color: var(--text-muted);">
-                <th class="py-2">Waktu</th><th class="py-2">Aksi</th><th class="py-2 pl-3">Detail</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${state.audit.map(a => `<tr class="border-b" style="border-color: var(--border-subtle);"><td class="py-2 font-mono">${a.waktu}</td><td class="py-2 font-mono font-bold text-teal-700">${a.aksi}</td><td class="py-2 pl-3">${a.detail}</td></tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-      `;
+        ${state.tutupMusimSnapshot ? `<div class="p-3 rounded-xl bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 font-semibold">Snapshot Tutup Musim terkunci: ${state.tutupMusimSnapshot.waktu} · Sisa Akhir = 0</div>` : ''}
+        <div class="space-y-1">${state.auditTrail.slice(0, 10).map(a => `<div class="p-2 rounded-lg bg-slate-100 dark:bg-white/5"><span class="font-mono text-slate-500">${a.waktu}</span> — ${a.aksi}</div>`).join('')}</div>
+      </div>`;
     }
 
-    window.exportExcel = function() {
-      if (typeof XLSX === 'undefined') return toast('Library Excel belum termuat.', true);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.arsip), 'Overview_Arsip');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.produk.map(p => ({ sku: p.id, nama: p.nama, ...hitungStokProduk(p.id) }))), 'Posisi_Stok');
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.mutasi_stok), 'Mutasi_Stok');
-      XLSX.writeFile(wb, `janbo_btg_rekap_${state.periode}.xlsx`);
-      toast('File Excel berhasil diunduh!');
-    };
+    function kunciTutupMusim() {
+      state.tutupMusimSnapshot = { periode: state.periode, sisaAkhir: 0, waktu: new Date().toLocaleString('id-ID') };
+      addAudit(`Kunci tutup musim H-10 periode ${state.periode}`);
+      saveState();
+      showToast('Snapshot tutup musim H-10 dikunci', 'success');
+      render();
+    }
 
-    window.exportJson = function() {
+    function exportBackupJSON() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = `janbo_btg_backup_${state.periode}.json`;
       a.click();
-      toast('Backup JSON berhasil diunduh!');
-    };
-
-    // =========================================================================
-    // UTILITAS: PENGATURAN
-    // =========================================================================
-    function viewPengaturanIdentitas() {
-      return `
-        <form onsubmit="saveBrand(event)" class="glass-card p-5 space-y-3 text-xs max-w-xl">
-          <h3 class="font-bold text-sm">Identitas Brand</h3>
-          <div><label class="block font-semibold mb-1">Nama Brand</label><input id="setBrand" value="${state.brand.nama}" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          <div><label class="block font-semibold mb-1">Tagline</label><input id="setTag" value="${state.brand.tagline}" class="w-full p-2.5 rounded-xl border bg-transparent" style="border-color: var(--border-subtle);" /></div>
-          <button type="submit" class="px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan Identitas</button>
-        </form>
-      `;
+      URL.revokeObjectURL(url);
+      showToast('Backup JSON diunduh', 'success');
     }
 
-    window.saveBrand = function(e) {
-      e.preventDefault();
-      state.brand.nama = document.getElementById('setBrand').value.trim();
-      state.brand.tagline = document.getElementById('setTag').value.trim();
-      document.getElementById('brandName').textContent = state.brand.nama;
-      document.getElementById('brandTagline').textContent = state.brand.tagline;
-      toast('Identitas brand diperbarui!');
-    };
-
-    function viewPengaturanSistem() {
-      return `
-        <div class="space-y-4 max-w-xl">
-          <form onsubmit="saveParams(event)" class="glass-card p-5 space-y-3 text-xs">
-            <h3 class="font-bold text-sm">Parameter Periode (${state.periode})</h3>
-            <div class="grid grid-cols-2 gap-3">
-              <div><label class="block font-semibold mb-1">Ambang Cashback (pcs)</label><input id="pAmbang" type="number" value="${state.periodeParams.ambang_cashback_pcs}" class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-              <div><label class="block font-semibold mb-1">Nominal Cashback (Rp)</label><input id="pNom" type="number" value="${state.periodeParams.nominal_cashback}" class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-              <div><label class="block font-semibold mb-1">Tarif Packing (Rp)</label><input id="pPack" type="number" value="${state.periodeParams.tarif_packing}" class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-              <div><label class="block font-semibold mb-1">Ongkir Lokal (Rp)</label><input id="pOngkir" type="number" value="${state.periodeParams.ongkir_lokal}" class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" /></div>
-            </div>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan Parameter</button>
-          </form>
-
-          <form onsubmit="saveSupabaseConfig(event)" class="glass-card p-5 space-y-3 text-xs">
-            <h3 class="font-bold text-sm">Koneksi Supabase Live (Tahap 3)</h3>
-            <label class="flex items-center gap-2 font-semibold cursor-pointer">
-              <input id="sbPreviewMode" type="checkbox" ${SUPABASE_CONFIG.isPreview ? 'checked' : ''} />
-              <span>Aktifkan Mode Preview Lokal (<code>IS_PREVIEW = true</code>)</span>
-            </label>
-            <div>
-              <label class="block font-semibold mb-1">Supabase Project URL</label>
-              <input id="sbUrl" value="${SUPABASE_CONFIG.url}" placeholder="https://xxxx.supabase.co" class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" />
-            </div>
-            <div>
-              <label class="block font-semibold mb-1">Supabase Anon / Publishable Key</label>
-              <input id="sbAnon" type="password" value="${SUPABASE_CONFIG.anonKey}" placeholder="eyJhbGci..." class="w-full p-2.5 rounded-xl border bg-transparent font-mono" style="border-color: var(--border-subtle);" />
-            </div>
-            <div class="flex flex-wrap gap-2 pt-1">
-              <button type="submit" class="px-4 py-2 rounded-xl bg-teal-700 text-white font-semibold">Simpan Koneksi</button>
-              <button type="button" onclick="testSupabaseConnection()" class="px-4 py-2 rounded-xl border font-semibold" style="border-color: var(--border-subtle);">Uji Koneksi</button>
-            </div>
-            <p class="text-[11px]" style="color: var(--text-muted);">Hanya gunakan <strong>ANON KEY</strong> (publishable). Jangan pernah menempel <code>service_role</code> key di frontend.</p>
-          </form>
-        </div>
-      `;
+    function exportExcel() {
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.arsipMultiPeriode), 'Overview_Arsip');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.produk.map(p => ({ sku: p.sku, nama: p.nama, ...getStokPosisi(p.sku) }))), 'Posisi_Stok');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(state.mutasiStok), 'Mutasi_Stok');
+      XLSX.writeFile(wb, `janbo_btg_${state.periode}.xlsx`);
+      showToast('Excel 3-sheet berhasil diunduh', 'success');
     }
 
-    window.saveSupabaseConfig = function(e) {
-      e.preventDefault();
-      SUPABASE_CONFIG.isPreview = document.getElementById('sbPreviewMode').checked;
-      SUPABASE_CONFIG.url = document.getElementById('sbUrl').value.trim();
-      SUPABASE_CONFIG.anonKey = document.getElementById('sbAnon').value.trim();
-      localStorage.setItem('janbo_is_preview', String(SUPABASE_CONFIG.isPreview));
-      localStorage.setItem('janbo_sb_url', SUPABASE_CONFIG.url);
-      localStorage.setItem('janbo_sb_anon', SUPABASE_CONFIG.anonKey);
-      initSupabase();
-      toast(SUPABASE_CONFIG.isPreview ? 'Mode Preview diaktifkan!' : 'Konfigurasi Supabase Live disimpan!');
-    };
-
-    window.testSupabaseConnection = async function() {
-      const url = document.getElementById('sbUrl').value.trim();
-      const key = document.getElementById('sbAnon').value.trim();
-      if (!url || !key) return toast('Isi Supabase URL dan Anon Key terlebih dahulu!', true);
-      try {
-        const tmp = window.supabase.createClient(url, key);
-        const { error } = await tmp.from('periode').select('tahun').limit(1);
-        if (error) throw error;
-        toast('Koneksi ke Supabase berhasil!');
-      } catch (err) {
-        toast('Gagal konek: ' + (err.message || err), true);
+    function renderPengaturan(el) {
+      const tab = state.activeTab.pengaturan || 'brand';
+      if (tab === 'periode') {
+        const prm = state.periodeParams[state.periode] || { ambangPcs: 35, nominalCashback: 50000, tarifPacking: 3000, ongkirLokal: 5000 };
+        el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-3 text-xs max-w-xl">
+          <h3 class="text-sm font-bold">Parameter Periode ${state.periode} & Supabase</h3>
+          <div class="grid grid-cols-2 gap-2">
+            <label class="space-y-1"><span>Ambang Cashback (pcs)</span><input id="prmAmbang" type="number" value="${prm.ambangPcs}" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" /></label>
+            <label class="space-y-1"><span>Nominal Cashback (Rp)</span><input id="prmNom" type="number" value="${prm.nominalCashback}" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" /></label>
+          </div>
+          <label class="flex items-center gap-2 font-semibold">
+            <input id="cfgIsPreview" type="checkbox" ${state.isPreview ? 'checked' : ''} class="rounded" />
+            <span>IS_PREVIEW (Mode Uji Coba Lokal — matikan untuk Produksi)</span>
+          </label>
+          <input id="sbUrl" value="${state.supabase.url}" placeholder="SUPABASE_URL" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <input id="sbAnon" type="password" value="${state.supabase.anonKey || ''}" placeholder="SUPABASE_ANON_KEY (publishable key)" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="sbEmail" value="${state.supabase.userEmail}" placeholder="Email Login Supabase Auth" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+            <input id="sbPass" type="password" placeholder="Password Supabase Auth" class="p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="savePeriodeSupabase()" class="px-4 py-2 rounded-xl bg-navy text-white font-bold">Simpan Konfigurasi</button>
+            <button type="button" onclick="loginSupabaseAuth()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white font-bold">Login Auth</button>
+            <button type="button" onclick="logoutSupabaseAuth()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-white/10 font-bold">Logout</button>
+          </div>
+        </div>`;
+        return;
       }
-    };
 
-    window.saveParams = function(e) {
-      e.preventDefault();
-      state.periodeParams.ambang_cashback_pcs = Number(document.getElementById('pAmbang').value) || 35;
-      state.periodeParams.nominal_cashback = Number(document.getElementById('pNom').value) || 50000;
-      state.periodeParams.tarif_packing = Number(document.getElementById('pPack').value) || 3000;
-      state.periodeParams.ongkir_lokal = Number(document.getElementById('pOngkir').value) || 5000;
-      toast('Parameter periode berhasil diperbarui!');
-    };
-
-    // =========================================================================
-    // INIT EVENT LISTENERS
-    // =========================================================================
-    const mobileMenuBtn = document.getElementById('mobileMenuBtn');
-    if (mobileMenuBtn) {
-      mobileMenuBtn.addEventListener('click', () => toggleMobileDrawer(true));
+      el.innerHTML = `<div class="glass rounded-2xl p-4 space-y-3 text-xs max-w-xl">
+        <h3 class="text-sm font-bold">Logo & Identitas Brand</h3>
+        <input id="cfgNama" value="${state.brand.nama}" placeholder="Nama Brand" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+        <input id="cfgTagline" value="${state.brand.tagline}" placeholder="Tagline" class="w-full p-2.5 rounded-xl bg-white dark:bg-slate-900 border" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <label class="space-y-1"><span>Upload Logo</span><input id="cfgLogoFile" type="file" accept="image/*" class="w-full p-2 rounded-xl bg-white dark:bg-slate-900 border" /></label>
+          <label class="space-y-1"><span>Upload Banner</span><input id="cfgBannerFile" type="file" accept="image/*" class="w-full p-2 rounded-xl bg-white dark:bg-slate-900 border" /></label>
+        </div>
+        ${state.brand.bannerUrl ? `<img src="${state.brand.bannerUrl}" alt="Banner" class="w-full h-28 object-cover rounded-xl" />` : ''}
+        <button type="button" onclick="saveBrand()" class="px-4 py-2.5 rounded-xl bg-butter text-white font-bold">Simpan Identitas</button>
+      </div>`;
     }
-    const periodeSelect = document.getElementById('periodeSelect');
-    if (periodeSelect) {
-      periodeSelect.addEventListener('change', (e) => {
-        state.periode = e.target.value;
-        const bp = document.getElementById('bannerPeriode');
-        if (bp) bp.textContent = state.periode;
-        renderPage();
+
+    function savePeriodeSupabase() {
+      const current = state.periodeParams[state.periode] || {
+        ambangPcs: 35,
+        nominalCashback: 50000,
+        tarifPacking: 3000,
+        ongkirLokal: 5000,
+        targetTutup: 1000,
+      };
+      const ambangPcs = Number(document.getElementById('prmAmbang')?.value);
+      const nominalCashback = Number(document.getElementById('prmNom')?.value);
+
+      state.periodeParams[state.periode] = {
+        ...current,
+        ambangPcs: Number.isFinite(ambangPcs) && ambangPcs > 0 ? ambangPcs : current.ambangPcs,
+        nominalCashback: Number.isFinite(nominalCashback) && nominalCashback >= 0 ? nominalCashback : current.nominalCashback,
+      };
+      state.isPreview = Boolean(document.getElementById('cfgIsPreview')?.checked);
+      state.supabase.url = (document.getElementById('sbUrl')?.value || '').trim();
+      state.supabase.anonKey = (document.getElementById('sbAnon')?.value || '').trim();
+      state.supabase.userEmail = (document.getElementById('sbEmail')?.value || '').trim();
+
+      addAudit(`Simpan konfigurasi periode ${state.periode} & Supabase`);
+      saveState();
+      renderBrandHeader();
+      showToast('Konfigurasi periode & Supabase disimpan', 'success');
+    }
+
+    async function loginSupabaseAuth() {
+      const url = (document.getElementById('sbUrl')?.value || state.supabase.url || '').trim().replace(/\/+$/, '');
+      const key = (document.getElementById('sbAnon')?.value || state.supabase.anonKey || '').trim();
+      const email = (document.getElementById('sbEmail')?.value || '').trim();
+      const password = (document.getElementById('sbPass')?.value || '').trim();
+      if (!url || !key || !email || !password) {
+        showToast('Isi SUPABASE_URL, ANON_KEY, email, dan password', 'error');
+        return;
+      }
+      try {
+        const res = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', apikey: key },
+          body: JSON.stringify({ email, password }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error_description || data.msg || 'Login gagal');
+        state.supabase.url = url;
+        state.supabase.anonKey = key;
+        state.supabase.accessToken = data.access_token || '';
+        state.supabase.userEmail = data.user?.email || email;
+        state.isPreview = false;
+        saveState();
+        renderBrandHeader();
+        showToast(`Login berhasil: ${state.supabase.userEmail}`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Gagal login Supabase Auth', 'error');
+      }
+    }
+
+    function logoutSupabaseAuth() {
+      state.supabase.accessToken = '';
+      state.supabase.userEmail = '';
+      state.isPreview = true;
+      saveState();
+      renderBrandHeader();
+      showToast('Keluar dari sesi Auth (kembali ke preview)', 'info');
+    }
+
+    function saveBrand() {
+      state.brand.nama = document.getElementById('cfgNama')?.value || 'janbo_btg';
+      state.brand.tagline = document.getElementById('cfgTagline')?.value || '';
+      const logoFile = document.getElementById('cfgLogoFile')?.files?.[0];
+      const bannerFile = document.getElementById('cfgBannerFile')?.files?.[0];
+
+      const finish = () => {
+        addAudit('Perbarui identitas brand');
+        saveState();
+        renderBrandHeader();
+        showToast('Identitas tersimpan', 'success');
+        render();
+      };
+
+      const readFile = (file, cb) => new Promise(resolve => {
+        const r = new FileReader();
+        r.onload = () => { cb(String(r.result)); resolve(); };
+        r.readAsDataURL(file);
       });
-    }
-    const themeToggle = document.getElementById('themeToggle');
-    if (themeToggle) {
-      themeToggle.addEventListener('click', () => {
-        const toggle = () => document.documentElement.classList.toggle('dark');
-        if (document.startViewTransition) document.startViewTransition(toggle);
-        else toggle();
-      });
+
+      const tasks = [];
+      if (logoFile) tasks.push(readFile(logoFile, res => { state.brand.logoUrl = res; }));
+      if (bannerFile) tasks.push(readFile(bannerFile, res => { state.brand.bannerUrl = res; }));
+      Promise.all(tasks).then(finish);
     }
 
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => { initSupabase(); navigate('dashboard'); });
-    } else {
-      initSupabase();
-      navigate('dashboard');
-    }
+    render();
   </script>
 </body>
 </html>
