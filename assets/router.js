@@ -70,13 +70,11 @@ const ROUTES = {
   }
 };
 
-// Ambil nama route aktif dari hash URL (#dashboard, #katalog, dll.)
 function getCurrentRoute() {
   const hash = (window.location.hash || '#dashboard').replace('#', '').trim().toLowerCase();
   return ROUTES[hash] ? hash : 'dashboard';
 }
 
-// Perbarui identitas brand di sidebar & header cetak
 export function syncBrandUI() {
   const toko = getPengaturanToko() || {};
   const nama = toko.nama_toko || 'janbo_btg';
@@ -102,7 +100,6 @@ export function syncBrandUI() {
   }
 }
 
-// Isi dropdown pemilih periode aktif di topbar
 export function syncPeriodeSelector() {
   const select = document.getElementById('periode-selector');
   if (!select) return;
@@ -115,7 +112,6 @@ export function syncPeriodeSelector() {
     .join('');
 }
 
-// Perbarui badge mode PREVIEW vs LIVE
 function syncModeBadge() {
   const badge = document.getElementById('mode-badge');
   const userLabel = document.getElementById('user-label');
@@ -131,7 +127,6 @@ function syncModeBadge() {
   }
 }
 
-// Render fallback yang rapi apabila file modul belum di-upload
 function renderModulePlaceholder(container, routeKey, meta, errMessage = '') {
   container.innerHTML = `
     <div class="card" style="max-width: 640px;">
@@ -152,7 +147,6 @@ function renderModulePlaceholder(container, routeKey, meta, errMessage = '') {
   `;
 }
 
-// Tutup drawer sidebar pada layar mobile
 function closeMobileSidebar() {
   const sidebar = document.getElementById('sidebar');
   const backdrop = document.getElementById('sidebar-backdrop');
@@ -160,18 +154,15 @@ function closeMobileSidebar() {
   if (backdrop) backdrop.hidden = true;
 }
 
-// Loader utama setiap kali route berubah
 export async function navigate(forceRoute = null) {
   const routeKey = forceRoute && ROUTES[forceRoute] ? forceRoute : getCurrentRoute();
   const meta = ROUTES[routeKey];
   const view = document.getElementById('app-view');
 
-  // Tandai menu aktif di sidebar
   document.querySelectorAll('#sidebar-nav .nav-link').forEach((link) => {
     link.classList.toggle('active', link.dataset.route === routeKey);
   });
 
-  // Update judul & subjudul di topbar serta header cetak
   const titleEl = document.getElementById('page-title');
   const subtitleEl = document.getElementById('page-subtitle');
   const printTitle = document.getElementById('print-doc-title');
@@ -206,12 +197,9 @@ export async function navigate(forceRoute = null) {
   }
 }
 
-// Pasang event listener global shell
 function bindShellEvents() {
-  // Hash change (navigasi sidebar)
   window.addEventListener('hashchange', () => navigate());
 
-  // Buka/tutup sidebar di layar mobile
   const btnOpen = document.getElementById('btn-sidebar-open');
   const btnClose = document.getElementById('btn-sidebar-close');
   const backdrop = document.getElementById('sidebar-backdrop');
@@ -226,7 +214,6 @@ function bindShellEvents() {
   if (btnClose) btnClose.addEventListener('click', closeMobileSidebar);
   if (backdrop) backdrop.addEventListener('click', closeMobileSidebar);
 
-  // Tombol ganti tema Light/Dark
   const btnTheme = document.getElementById('btn-theme-toggle');
   if (btnTheme) {
     btnTheme.addEventListener('click', () => {
@@ -237,7 +224,6 @@ function bindShellEvents() {
     });
   }
 
-  // Dropdown pemilih periode aktif
   const periodeSelect = document.getElementById('periode-selector');
   if (periodeSelect) {
     periodeSelect.addEventListener('change', (e) => {
@@ -247,7 +233,6 @@ function bindShellEvents() {
     });
   }
 
-  // Penutup modal global
   document.querySelectorAll('[data-modal-close]').forEach((el) => {
     el.addEventListener('click', closeModal);
   });
@@ -256,7 +241,6 @@ function bindShellEvents() {
   });
 }
 
-// Inisialisasi awal aplikasi
 function bootstrap() {
   applyTheme(getSavedTheme());
   syncBrandUI();
