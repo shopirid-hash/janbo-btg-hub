@@ -9,6 +9,7 @@ import {
   uid,
   getActivePeriodeId,
   getHargaPeriode,
+  getPosisiStok,
   uploadMedia,
   formatRupiah,
   openModal,
@@ -19,6 +20,8 @@ import {
 let searchQuery = '';
 let selectedKategori = 'semua';
 let selectedStatus = 'aktif';
+let viewMode = 'table'; // 'table' | 'grid'
+let sortBy = 'nama_asc'; // 'nama_asc' | 'harga_asc' | 'harga_desc' | 'stok_desc'
 
 function getPeriodeLabel(periodeId) {
   const p = db.periode.find((item) => item.id === periodeId);
@@ -208,11 +211,13 @@ function openProdukModal(produk = null, onSaved = () => {}) {
 export async function render(container) {
   const periodeId = getActivePeriodeId();
   const categories = getAllCategories();
+  const posisiStok = getPosisiStok(periodeId);
+  const stokMap = new Map(posisiStok.map((s) => [s.produk_id, s.siap_jual]));
 
   const totalSku = db.produk.length;
   const totalAktif = db.produk.filter((p) => p.aktif !== false).length;
 
-  const filtered = db.produk.filter((p) => {
+  let filtered = db.produk.filter((p) => {
     const matchStatus =
       selectedStatus === 'semua' ||
       (selectedStatus === 'aktif' && p.aktif !== false) ||
@@ -221,6 +226,18 @@ export async function render(container) {
     const q = searchQuery.toLowerCase();
     const matchQuery = !q || p.sku.toLowerCase().includes(q) || p.nama.toLowerCase().includes(q) || (p.kategori || '').toLowerCase().includes(q);
     return matchStatus && matchKategori && matchQuery;
+  });
+
+  // Urutkan hasil filter
+  filtered = [...filtered].sort((a, b) => {
+    const hpA = getHargaPeriode(a.id, periodeId).harga_reseller || 0;
+    const hpB = getHargaPeriode(b.id, periodeId).harga_reseller || 0;
+    const stA = stokMap.get(a.id) ?? 0;
+    const stB = stokMap.get(b.id) ?? 0;
+    if (sortBy === 'harga_asc') return hpA - hpB;
+    if (sortBy === 'harga_desc') return hpB - hpA;
+    if (sortBy === 'stok_desc') return stB - stA;
+    return (a.nama || '').localeCompare(b.nama || '');
   });
 
   container.innerHTML = `
@@ -255,13 +272,26 @@ export async function render(container) {
             <option value="nonaktif" ${selectedStatus === 'nonaktif' ? 'selected' : ''}>Nonaktif</option>
             <option value="semua" ${selectedStatus === 'semua' ? 'selected' : ''}>Semua Status</option>
           </select>
+          <select id="kat-sort" class="select-compact">
+            <option value="nama_asc" ${sortBy === 'nama_asc' ? 'selected' : ''}>Urut: Nama (A-Z)</option>
+            <option value="harga_asc" ${sortBy === 'harga_asc' ? 'selected' : ''}>Urut: Harga Termurah</option>
+            <option value="harga_desc" ${sortBy === 'harga_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
+            <option value="stok_desc" ${sortBy === 'stok_desc' ? 'selected' : ''}>Urut: Stok Terbanyak</option>
+          </select>
         </div>
         <div class="toolbar-group">
+          <div style="display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden;">
+            <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : ''}" data-view="table" style="border: none; border-radius: 0;">Tabel</button>
+            <button type="button" class="btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : ''}" data-view="grid" style="border: none; border-radius: 0;">Kartu</button>
+          </div>
           <button id="btn-kat-print" class="btn" type="button">Cetak Pricelist</button>
           <button id="btn-kat-add" class="btn btn-primary" type="button">+ Tambah Produk</button>
         </div>
       </div>
 
+      ${
+        viewMode === 'table'
+          ? `
       <div class="table-wrap">
         <table class="table">
           <thead>
@@ -269,10 +299,11 @@ export async function render(container) {
               <th>Produk</th>
               <th>SKU</th>
               <th>Kategori</th>
+              <th class="num">Stok</th>
               <th class="num">HPP</th>
               <th class="num">Ecer</th>
-              <th class="num">Semi-Grosir</th>
               <th class="num">Reseller</th>
+              <th class="num">Margin (Res.)</th>
               <th>Status</th>
               <th class="no-print" style="text-align: right;">Aksi</th>
             </tr>
@@ -280,11 +311,15 @@ export async function render(container) {
           <tbody>
             ${
               filtered.length === 0
-                ? `<tr><td colspan="9" style="text-align: center; padding: 28px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</td></tr>`
+                ? `<tr><td colspan="10" style="text-align: center; padding: 28px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</td></tr>`
                 : filtered
                     .map((p) => {
                       const hp = getHargaPeriode(p.id, periodeId);
                       const isAktif = p.aktif !== false;
+                      const siapJual = stokMap.get(p.id) ?? 0;
+                      const marginRp = (Number(hp.harga_reseller) || 0) - (Number(p.hpp) || 0);
+                      const marginPct = hp.harga_reseller > 0 ? Math.round((marginRp / hp.harga_reseller) * 100) : 0;
+                      const stokBadge = siapJual <= 0 ? 'badge-danger' : siapJual <= 10 ? 'badge-warning' : 'badge-success';
                       return `
                         <tr>
                           <td>
@@ -302,10 +337,13 @@ export async function render(container) {
                           </td>
                           <td><code>${p.sku}</code></td>
                           <td>${p.kategori || '-'}</td>
+                          <td class="num"><span class="badge ${stokBadge}">${siapJual} pcs</span></td>
                           <td class="num">${formatRupiah(p.hpp)}</td>
                           <td class="num">${formatRupiah(hp.harga_ecer)}</td>
-                          <td class="num">${formatRupiah(hp.harga_semi_grosir)}</td>
                           <td class="num"><strong>${formatRupiah(hp.harga_reseller)}</strong></td>
+                          <td class="num" style="color: ${marginRp >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">
+                            ${formatRupiah(marginRp)} <span style="font-size: 11px; font-weight: 500;">(${marginPct}%)</span>
+                          </td>
                           <td>
                             <span class="badge ${isAktif ? 'badge-success' : 'badge-neutral'}">${isAktif ? 'Aktif' : 'Nonaktif'}</span>
                           </td>
@@ -321,6 +359,48 @@ export async function render(container) {
           </tbody>
         </table>
       </div>
+      `
+          : `
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px;">
+        ${
+          filtered.length === 0
+            ? `<div style="grid-column: 1 / -1; text-align: center; padding: 28px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</div>`
+            : filtered
+                .map((p) => {
+                  const hp = getHargaPeriode(p.id, periodeId);
+                  const isAktif = p.aktif !== false;
+                  const siapJual = stokMap.get(p.id) ?? 0;
+                  const stokBadge = siapJual <= 0 ? 'badge-danger' : siapJual <= 10 ? 'badge-warning' : 'badge-success';
+                  return `
+                    <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+                      <div style="position: relative; aspect-ratio: 4/3; border-radius: var(--radius-md); overflow: hidden; background: var(--accent-soft); display: flex; align-items: center; justify-content: center;">
+                        ${
+                          p.foto_url
+                            ? `<img src="${p.foto_url}" alt="${p.nama}" style="width: 100%; height: 100%; object-fit: cover;" />`
+                            : `<span style="font-size: 26px; font-weight: 800; color: var(--accent-text);">${(p.nama || 'JB').slice(0, 2).toUpperCase()}</span>`
+                        }
+                        <span class="badge ${stokBadge}" style="position: absolute; top: 8px; right: 8px;">${siapJual} pcs</span>
+                      </div>
+                      <div>
+                        <div style="font-size: 11px; color: var(--text-muted);">${p.sku} · ${p.kategori || '-'}</div>
+                        <div style="font-weight: 700; font-size: 14px;">${p.nama}</div>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">
+                          Ecer: <strong>${formatRupiah(hp.harga_ecer)}</strong><br />
+                          Reseller: <strong style="color: var(--accent-text);">${formatRupiah(hp.harga_reseller)}</strong>
+                        </div>
+                      </div>
+                      <div class="no-print" style="display: flex; gap: 6px; margin-top: auto;">
+                        <button type="button" class="btn btn-sm" style="flex: 1;" data-action="edit" data-id="${p.id}">Edit</button>
+                        <button type="button" class="btn btn-sm" data-action="toggle" data-id="${p.id}">${isAktif ? 'Nonaktif' : 'Aktif'}</button>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')
+        }
+      </div>
+      `
+      }
     </div>
   `;
 
@@ -337,6 +417,18 @@ export async function render(container) {
   container.querySelector('#kat-filter-status').addEventListener('change', (e) => {
     selectedStatus = e.target.value;
     render(container);
+  });
+
+  container.querySelector('#kat-sort').addEventListener('change', (e) => {
+    sortBy = e.target.value;
+    render(container);
+  });
+
+  container.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      viewMode = btn.dataset.view;
+      render(container);
+    });
   });
 
   container.querySelector('#btn-kat-print').addEventListener('click', () => window.print());
