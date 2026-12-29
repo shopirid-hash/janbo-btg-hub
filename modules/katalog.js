@@ -260,9 +260,19 @@ export async function render(container) {
     </div>
 
     <div class="card">
-      <div class="toolbar no-print">
-        <div class="toolbar-group" style="flex: 1; min-width: 240px;">
-          <input id="kat-search" class="input" type="search" placeholder="Cari SKU atau nama produk..." value="${searchQuery}" style="max-width: 260px;" />
+      <div class="toolbar no-print" style="flex-direction: column; align-items: stretch; gap: 10px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          <input id="kat-search" class="input" type="search" placeholder="Cari SKU atau nama produk..." value="${searchQuery}" style="flex: 1; min-width: 220px; max-width: 340px;" />
+          <div class="toolbar-group">
+            <div style="display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden;">
+              <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : ''}" data-view="table" style="border: none; border-radius: 0;">Tabel</button>
+              <button type="button" class="btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : ''}" data-view="grid" style="border: none; border-radius: 0;">Kartu</button>
+            </div>
+            <button id="btn-kat-print" class="btn" type="button">Cetak Pricelist</button>
+            <button id="btn-kat-add" class="btn btn-primary" type="button">+ Tambah Produk</button>
+          </div>
+        </div>
+        <div class="toolbar-group">
           <select id="kat-filter-kategori" class="select-compact">
             <option value="semua">Semua Kategori</option>
             ${categories.map((c) => `<option value="${c}" ${selectedKategori === c ? 'selected' : ''}>${c}</option>`).join('')}
@@ -278,14 +288,6 @@ export async function render(container) {
             <option value="harga_desc" ${sortBy === 'harga_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
             <option value="stok_desc" ${sortBy === 'stok_desc' ? 'selected' : ''}>Urut: Stok Terbanyak</option>
           </select>
-        </div>
-        <div class="toolbar-group">
-          <div style="display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden;">
-            <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : ''}" data-view="table" style="border: none; border-radius: 0;">Tabel</button>
-            <button type="button" class="btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : ''}" data-view="grid" style="border: none; border-radius: 0;">Kartu</button>
-          </div>
-          <button id="btn-kat-print" class="btn" type="button">Cetak Pricelist</button>
-          <button id="btn-kat-add" class="btn btn-primary" type="button">+ Tambah Produk</button>
         </div>
       </div>
 
@@ -322,7 +324,7 @@ export async function render(container) {
                       const stokBadge = siapJual <= 0 ? 'badge-danger' : siapJual <= 10 ? 'badge-warning' : 'badge-success';
                       return `
                         <tr>
-                          <td>
+                          <td style="white-space: nowrap;">
                             <div style="display: flex; align-items: center; gap: 10px;">
                               ${
                                 p.foto_url
@@ -335,8 +337,8 @@ export async function render(container) {
                               </div>
                             </div>
                           </td>
-                          <td><code>${p.sku}</code></td>
-                          <td>${p.kategori || '-'}</td>
+                          <td style="white-space: nowrap;"><code>${p.sku}</code></td>
+                          <td style="white-space: nowrap;">${p.kategori || '-'}</td>
                           <td class="num"><span class="badge ${stokBadge}">${siapJual} pcs</span></td>
                           <td class="num">${formatRupiah(p.hpp)}</td>
                           <td class="num">${formatRupiah(hp.harga_ecer)}</td>
@@ -344,7 +346,7 @@ export async function render(container) {
                           <td class="num" style="color: ${marginRp >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">
                             ${formatRupiah(marginRp)} <span style="font-size: 11px; font-weight: 500;">(${marginPct}%)</span>
                           </td>
-                          <td>
+                          <td style="white-space: nowrap;">
                             <span class="badge ${isAktif ? 'badge-success' : 'badge-neutral'}">${isAktif ? 'Aktif' : 'Nonaktif'}</span>
                           </td>
                           <td class="no-print" style="text-align: right; white-space: nowrap;">
