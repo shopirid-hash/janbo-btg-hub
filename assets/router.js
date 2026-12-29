@@ -154,6 +154,75 @@ function closeMobileSidebar() {
   if (backdrop) backdrop.hidden = true;
 }
 
+// ==========================================================================
+// EFEK SUARA KLIK HALUS (WEB AUDIO API — TANPA FILE MP3)
+// ==========================================================================
+let audioCtx = null;
+function playClickSound(type = 'tap') {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+
+    const now = audioCtx.currentTime;
+    if (type === 'theme') {
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.09);
+      gain.gain.setValueAtTime(0.08, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.start(now);
+      osc.stop(now + 0.095);
+    } else {
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(680, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
+      osc.start(now);
+      osc.stop(now + 0.05);
+    }
+  } catch (_) {
+    // Abaikan jika browser memblokir audio
+  }
+}
+
+// Transisi Circular Wipe saat ganti tema (persis seperti referensi video)
+function wipeTheme(originEl, changeFn) {
+  if (!document.startViewTransition || !originEl) {
+    changeFn();
+    return;
+  }
+  const rect = originEl.getBoundingClientRect();
+  const x = rect.left + rect.width / 2;
+  const y = rect.top + rect.height / 2;
+  const endRadius = Math.hypot(
+    Math.max(x, window.innerWidth - x),
+    Math.max(y, window.innerHeight - y)
+  );
+
+  const transition = document.startViewTransition(() => changeFn());
+  transition.ready.then(() => {
+    document.documentElement.animate(
+      {
+        clipPath: [
+          `circle(0px at ${x}px ${y}px)`,
+          `circle(${endRadius}px at ${x}px ${y}px)`
+        ]
+      },
+      {
+        duration: 480,
+        easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
+        pseudoElement: '::view-transition-new(root)'
+      }
+    );
+  });
+}
+
 export async function navigate(forceRoute = null) {
   const routeKey = forceRoute && ROUTES[forceRoute] ? forceRoute : getCurrentRoute();
   const meta = ROUTES[routeKey];
@@ -219,10 +288,18 @@ function bindShellEvents() {
     btnTheme.addEventListener('click', () => {
       const current = document.documentElement.getAttribute('data-theme') || 'light';
       const next = current === 'dark' ? 'light' : 'dark';
-      applyTheme(next);
+      playClickSound('theme');
+      wipeTheme(btnTheme, () => applyTheme(next));
       toast(`Tema diubah ke ${next === 'dark' ? 'Dark Mode' : 'Light Mode'}`, 'info', 1800);
     });
   }
+
+  // Suara klik halus global untuk tombol & link sidebar
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('button:not(#btn-theme-toggle), .nav-link, [data-tab], [data-view]')) {
+      playClickSound('tap');
+    }
+  });
 
   const periodeSelect = document.getElementById('periode-selector');
   if (periodeSelect) {
