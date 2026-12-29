@@ -217,6 +217,17 @@ export async function render(container) {
   const totalSku = db.produk.length;
   const totalAktif = db.produk.filter((p) => p.aktif !== false).length;
 
+  let totalMarginPct = 0;
+  let countMargin = 0;
+  for (const p of db.produk.filter((item) => item.aktif !== false)) {
+    const hp = getHargaPeriode(p.id, periodeId);
+    if (hp.harga_reseller > 0) {
+      totalMarginPct += ((hp.harga_reseller - (Number(p.hpp) || 0)) / hp.harga_reseller) * 100;
+      countMargin += 1;
+    }
+  }
+  const avgMarginPct = countMargin > 0 ? Math.round(totalMarginPct / countMargin) : 0;
+
   let filtered = db.produk.filter((p) => {
     const matchStatus =
       selectedStatus === 'semua' ||
@@ -241,48 +252,91 @@ export async function render(container) {
   });
 
   container.innerHTML = `
-    <div class="kpi-grid">
-      <div class="kpi-card" style="border-left: 4px solid var(--accent);">
-        <div class="kpi-label">Total SKU</div>
-        <div class="kpi-value">${totalSku}</div>
-        <div class="kpi-sub">Semua produk terdaftar</div>
+    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label" style="font-size: 11px;">Total SKU</div>
+          <div class="kpi-value" style="font-size: 20px; margin-top: 2px;">${totalSku}</div>
+          <div class="kpi-sub" style="font-size: 11px; margin-top: 1px;">Semua produk terdaftar</div>
+        </div>
       </div>
-      <div class="kpi-card" style="border-left: 4px solid var(--success);">
-        <div class="kpi-label">SKU Aktif</div>
-        <div class="kpi-value">${totalAktif}</div>
-        <div class="kpi-sub">Siap ditransaksikan</div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--success-soft); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label" style="font-size: 11px;">SKU Aktif</div>
+          <div class="kpi-value" style="font-size: 20px; margin-top: 2px;">${totalAktif}</div>
+          <div class="kpi-sub" style="font-size: 11px; margin-top: 1px;">Siap ditransaksikan</div>
+        </div>
       </div>
-      <div class="kpi-card" style="border-left: 4px solid var(--info);">
-        <div class="kpi-label">Kategori</div>
-        <div class="kpi-value">${categories.length}</div>
-        <div class="kpi-sub">Periode: ${getPeriodeLabel(periodeId)}</div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--info-soft); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label" style="font-size: 11px;">Kategori</div>
+          <div class="kpi-value" style="font-size: 20px; margin-top: 2px;">${categories.length}</div>
+          <div class="kpi-sub" style="font-size: 11px; margin-top: 1px;">Periode: ${getPeriodeLabel(periodeId)}</div>
+        </div>
+      </div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--warning-soft); color: var(--warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label" style="font-size: 11px;">Rata-rata Margin</div>
+          <div class="kpi-value" style="font-size: 20px; margin-top: 2px;">${avgMarginPct}%</div>
+          <div class="kpi-sub" style="font-size: 11px; margin-top: 1px;">Harga reseller aktif</div>
+        </div>
       </div>
     </div>
 
-    <div class="card">
-      <div class="toolbar no-print" style="flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color); margin-bottom: 16px;">
+    <div class="card" style="padding: 16px;">
+      <div class="toolbar no-print" style="flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color); margin-bottom: 14px;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-          <input id="kat-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau kategori..." value="${searchQuery}" style="flex: 1; min-width: 240px; max-width: 380px;" />
+          <div style="position: relative; flex: 1; min-width: 240px; max-width: 380px;">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input id="kat-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau kategori..." value="${searchQuery}" style="padding-left: 34px; font-size: 13px;" />
+          </div>
           <div class="toolbar-group">
             <div style="display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-surface-alt);">
-              <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : ''}" data-view="table" style="border: none; border-radius: 0;">Tabel</button>
-              <button type="button" class="btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : ''}" data-view="grid" style="border: none; border-radius: 0;">Kartu</button>
+              <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : ''}" data-view="table" style="border: none; border-radius: 0; font-size: 12px; gap: 5px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+                Tabel
+              </button>
+              <button type="button" class="btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : ''}" data-view="grid" style="border: none; border-radius: 0; font-size: 12px; gap: 5px;">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+                Kartu
+              </button>
             </div>
-            <button id="btn-kat-print" class="btn" type="button">Cetak Pricelist</button>
-            <button id="btn-kat-add" class="btn btn-primary" type="button">+ Tambah Produk</button>
+            <button id="btn-kat-print" class="btn btn-sm" type="button" style="font-size: 12px; gap: 6px; padding: 7px 12px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+              Cetak Pricelist
+            </button>
+            <button id="btn-kat-add" class="btn btn-primary btn-sm" type="button" style="font-size: 12px; gap: 6px; padding: 7px 14px;">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width: 14px; height: 14px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              Tambah Produk
+            </button>
           </div>
         </div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <select id="kat-filter-kategori" class="select-compact">
+          <select id="kat-filter-kategori" class="select-compact" style="font-size: 12px;">
             <option value="semua">Semua Kategori</option>
             ${categories.map((c) => `<option value="${c}" ${selectedKategori === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>
-          <select id="kat-filter-status" class="select-compact">
+          <select id="kat-filter-status" class="select-compact" style="font-size: 12px;">
             <option value="aktif" ${selectedStatus === 'aktif' ? 'selected' : ''}>Status: Aktif</option>
             <option value="nonaktif" ${selectedStatus === 'nonaktif' ? 'selected' : ''}>Status: Nonaktif</option>
             <option value="semua" ${selectedStatus === 'semua' ? 'selected' : ''}>Semua Status</option>
           </select>
-          <select id="kat-sort" class="select-compact">
+          <select id="kat-sort" class="select-compact" style="font-size: 12px;">
             <option value="nama_asc" ${sortBy === 'nama_asc' ? 'selected' : ''}>Urut: Nama (A-Z)</option>
             <option value="harga_asc" ${sortBy === 'harga_asc' ? 'selected' : ''}>Urut: Harga Termurah</option>
             <option value="harga_desc" ${sortBy === 'harga_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
@@ -298,19 +352,19 @@ export async function render(container) {
         viewMode === 'table'
           ? `
       <div class="table-wrap">
-        <table class="table">
+        <table class="table" style="font-size: 12.5px;">
           <thead>
             <tr>
-              <th>Produk</th>
-              <th style="white-space: nowrap;">SKU</th>
-              <th style="white-space: nowrap;">Kategori</th>
-              <th class="num">Stok</th>
-              <th class="num">HPP</th>
-              <th class="num">Ecer</th>
-              <th class="num">Reseller</th>
-              <th class="num">Margin (Res.)</th>
-              <th style="white-space: nowrap;">Status</th>
-              <th class="no-print" style="text-align: right; white-space: nowrap;">Aksi</th>
+              <th style="font-size: 11.5px;">Produk</th>
+              <th style="white-space: nowrap; font-size: 11.5px;">SKU</th>
+              <th style="white-space: nowrap; font-size: 11.5px;">Kategori</th>
+              <th class="num" style="font-size: 11.5px;">Stok</th>
+              <th class="num" style="font-size: 11.5px;">HPP</th>
+              <th class="num" style="font-size: 11.5px;">Ecer</th>
+              <th class="num" style="font-size: 11.5px;">Reseller</th>
+              <th class="num" style="font-size: 11.5px;">Margin (Res.)</th>
+              <th style="white-space: nowrap; font-size: 11.5px;">Status</th>
+              <th class="no-print" style="text-align: right; white-space: nowrap; font-size: 11.5px;">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -331,34 +385,41 @@ export async function render(container) {
                             <div style="display: flex; align-items: center; gap: 10px;">
                               ${
                                 p.foto_url
-                                  ? `<img src="${p.foto_url}" alt="${p.nama}" style="width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-color); flex-shrink: 0;" />`
-                                  : `<div style="width: 40px; height: 40px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${(p.nama || 'JB').slice(0, 2).toUpperCase()}</div>`
+                                  ? `<img src="${p.foto_url}" alt="${p.nama}" style="width: 38px; height: 38px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--border-color); flex-shrink: 0;" />`
+                                  : `<div style="width: 38px; height: 38px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-text); font-weight: 800; font-size: 11.5px; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">${(p.nama || 'JB').slice(0, 2).toUpperCase()}</div>`
                               }
                               <div>
-                                <div style="font-weight: 600;">${p.nama}</div>
+                                <div style="font-weight: 600; font-size: 13px; color: var(--text-primary);">${p.nama}</div>
                                 <div style="font-size: 11px; color: var(--text-muted);">${p.gramasi || '-'}</div>
                               </div>
                             </div>
                           </td>
                           <td style="white-space: nowrap;">
-                            <code style="padding: 3px 7px; border-radius: 6px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); font-size: 11px;">${p.sku}</code>
+                            <code style="padding: 2px 6px; border-radius: 5px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); font-size: 11px; font-weight: 600;">${p.sku}</code>
                           </td>
                           <td style="white-space: nowrap;">
-                            <span class="badge badge-neutral">${p.kategori || '-'}</span>
+                            <span class="badge badge-neutral" style="font-size: 11px;">${p.kategori || '-'}</span>
                           </td>
-                          <td class="num"><span class="badge ${stokBadge}">${siapJual} pcs</span></td>
-                          <td class="num">${formatRupiah(p.hpp)}</td>
+                          <td class="num"><span class="badge ${stokBadge}" style="font-size: 11px;">${siapJual} pcs</span></td>
+                          <td class="num" style="color: var(--text-secondary);">${formatRupiah(p.hpp)}</td>
                           <td class="num">${formatRupiah(hp.harga_ecer)}</td>
-                          <td class="num"><strong>${formatRupiah(hp.harga_reseller)}</strong></td>
+                          <td class="num"><strong style="color: var(--text-primary);">${formatRupiah(hp.harga_reseller)}</strong></td>
                           <td class="num" style="color: ${marginRp >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">
-                            ${formatRupiah(marginRp)} <span style="font-size: 11px; font-weight: 500;">(${marginPct}%)</span>
+                            ${formatRupiah(marginRp)} <span style="font-size: 10.5px; font-weight: 500; opacity: 0.9;">(${marginPct}%)</span>
                           </td>
                           <td style="white-space: nowrap;">
-                            <span class="badge ${isAktif ? 'badge-success' : 'badge-neutral'}">${isAktif ? 'Aktif' : 'Nonaktif'}</span>
+                            <span class="badge ${isAktif ? 'badge-success' : 'badge-neutral'}" style="font-size: 11px;">${isAktif ? 'Aktif' : 'Nonaktif'}</span>
                           </td>
                           <td class="no-print" style="text-align: right; white-space: nowrap;">
-                            <button type="button" class="btn btn-sm" data-action="edit" data-id="${p.id}">Edit</button>
-                            <button type="button" class="btn btn-sm" data-action="toggle" data-id="${p.id}">${isAktif ? 'Nonaktifkan' : 'Aktifkan'}</button>
+                            <div style="display: inline-flex; gap: 6px;">
+                              <button type="button" class="btn btn-sm" data-action="edit" data-id="${p.id}" title="Edit produk" style="padding: 5px 8px; gap: 4px; font-size: 11.5px;">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 13px; height: 13px;"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                                Edit
+                              </button>
+                              <button type="button" class="btn btn-sm" data-action="toggle" data-id="${p.id}" title="${isAktif ? 'Nonaktifkan produk' : 'Aktifkan produk'}" style="padding: 5px 8px; font-size: 11.5px; color: ${isAktif ? 'var(--text-secondary)' : 'var(--success)'};">
+                                ${isAktif ? 'Nonaktif' : 'Aktifkan'}
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       `;
@@ -370,7 +431,7 @@ export async function render(container) {
       </div>
       `
           : `
-      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px;">
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 14px;">
         ${
           filtered.length === 0
             ? `<div style="grid-column: 1 / -1; text-align: center; padding: 28px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</div>`
@@ -386,21 +447,21 @@ export async function render(container) {
                         ${
                           p.foto_url
                             ? `<img src="${p.foto_url}" alt="${p.nama}" style="width: 100%; height: 100%; object-fit: cover;" />`
-                            : `<span style="font-size: 26px; font-weight: 800; color: var(--accent-text);">${(p.nama || 'JB').slice(0, 2).toUpperCase()}</span>`
+                            : `<span style="font-size: 24px; font-weight: 800; color: var(--accent-text);">${(p.nama || 'JB').slice(0, 2).toUpperCase()}</span>`
                         }
-                        <span class="badge ${stokBadge}" style="position: absolute; top: 8px; right: 8px;">${siapJual} pcs</span>
+                        <span class="badge ${stokBadge}" style="position: absolute; top: 8px; right: 8px; font-size: 11px;">${siapJual} pcs</span>
                       </div>
                       <div>
                         <div style="font-size: 11px; color: var(--text-muted);">${p.sku} · ${p.kategori || '-'}</div>
-                        <div style="font-weight: 700; font-size: 14px;">${p.nama}</div>
-                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">
-                          Ecer: <strong>${formatRupiah(hp.harga_ecer)}</strong><br />
-                          Reseller: <strong style="color: var(--accent-text);">${formatRupiah(hp.harga_reseller)}</strong>
+                        <div style="font-weight: 700; font-size: 13.5px; margin-top: 2px;">${p.nama}</div>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 6px; display: flex; flex-direction: column; gap: 2px;">
+                          <div style="display: flex; justify-content: space-between;"><span>Ecer:</span><strong>${formatRupiah(hp.harga_ecer)}</strong></div>
+                          <div style="display: flex; justify-content: space-between;"><span>Reseller:</span><strong style="color: var(--accent-text);">${formatRupiah(hp.harga_reseller)}</strong></div>
                         </div>
                       </div>
                       <div class="no-print" style="display: flex; gap: 6px; margin-top: auto;">
-                        <button type="button" class="btn btn-sm" style="flex: 1;" data-action="edit" data-id="${p.id}">Edit</button>
-                        <button type="button" class="btn btn-sm" data-action="toggle" data-id="${p.id}">${isAktif ? 'Nonaktif' : 'Aktif'}</button>
+                        <button type="button" class="btn btn-sm" style="flex: 1; font-size: 12px;" data-action="edit" data-id="${p.id}">Edit</button>
+                        <button type="button" class="btn btn-sm" style="font-size: 12px;" data-action="toggle" data-id="${p.id}">${isAktif ? 'Nonaktif' : 'Aktifkan'}</button>
                       </div>
                     </div>
                   `;
