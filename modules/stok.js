@@ -20,6 +20,8 @@ let activeTab = 'posisi'; // 'posisi' | 'riwayat'
 let searchQuery = '';
 let filterJenis = 'semua';
 let filterKondisi = 'semua'; // 'semua' | 'aman' | 'menipis' | 'habis'
+let filterDateFrom = '';
+let filterDateTo = '';
 
 const MUTASI_LABEL = {
   Stok_Masuk: { label: 'Stok Masuk', badge: 'badge-success' },
@@ -166,6 +168,13 @@ export async function render(container) {
     .filter((m) => m.periode_id === periodeId)
     .filter((m) => filterJenis === 'semua' || m.jenis_mutasi === filterJenis)
     .filter((m) => {
+      if (!filterDateFrom && !filterDateTo) return true;
+      const d = (m.created_at || '').slice(0, 10);
+      if (filterDateFrom && d < filterDateFrom) return false;
+      if (filterDateTo && d > filterDateTo) return false;
+      return true;
+    })
+    .filter((m) => {
       if (!q) return true;
       const p = getProdukById(m.produk_id);
       return (
@@ -258,7 +267,9 @@ export async function render(container) {
               : `<select id="stok-filter-jenis" class="select-compact" style="font-size: 12px;">
                   <option value="semua">Semua Mutasi</option>
                   ${JENIS_MUTASI_BAKU.map((j) => `<option value="${j}" ${filterJenis === j ? 'selected' : ''}>${MUTASI_LABEL[j]?.label || j}</option>`).join('')}
-                </select>`
+                </select>
+                <input id="stok-date-from" class="select-compact" type="date" value="${filterDateFrom}" title="Dari tanggal" style="font-size: 12px;" />
+                <input id="stok-date-to" class="select-compact" type="date" value="${filterDateTo}" title="Sampai tanggal" style="font-size: 12px;" />`
           }
 
           <span style="margin-left: auto; font-size: 12px; color: var(--text-muted);">
@@ -389,6 +400,22 @@ export async function render(container) {
   if (jenisSelect) {
     jenisSelect.addEventListener('change', (e) => {
       filterJenis = e.target.value;
+      render(container);
+    });
+  }
+
+  const dateFromEl = container.querySelector('#stok-date-from');
+  if (dateFromEl) {
+    dateFromEl.addEventListener('change', (e) => {
+      filterDateFrom = e.target.value;
+      render(container);
+    });
+  }
+
+  const dateToEl = container.querySelector('#stok-date-to');
+  if (dateToEl) {
+    dateToEl.addEventListener('change', (e) => {
+      filterDateTo = e.target.value;
       render(container);
     });
   }
