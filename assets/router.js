@@ -193,7 +193,7 @@ export async function navigate(forceRoute = null) {
   `;
 
   try {
-    const mod = await import(`${meta.module}?v=1`);
+    const mod = await import(`${meta.module}?v=${Date.now()}`);
     if (typeof mod.render === 'function') {
       await mod.render(view, { navigate, syncBrandUI, syncPeriodeSelector });
     } else if (typeof mod.default === 'function') {
