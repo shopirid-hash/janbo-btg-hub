@@ -18,9 +18,7 @@ export const JENIS_MUTASI_BAKU = [
   'Terjual_Toko',
   'Terjual',
   'retur_supplier'
-];
-
-const STORAGE_KEY = 'janbo_btg_preview_db_v2';
+const STORAGE_KEY = 'janbo_btg_preview_db_v3';
 const THEME_KEY = 'janbo_btg_theme';
 
 export let supabaseClient = null;
@@ -29,29 +27,31 @@ if (!IS_PREVIEW && window.supabase && SUPABASE_CONFIG.url && SUPABASE_CONFIG.ano
 }
 
 function createSeedData() {
+  // Diselaraskan 100% dengan Pembukuan_Janbo_btg - Rekap 2026 (22 SKU Purnama Butter Cookies)
+  // Format: [id, sku, kategori, nama, gramasi, hpp_2026, ecer_2026, semi_grosir_ref, reseller_2026]
   const produk22 = [
-    ['p-1', 'PRN-PE6', 'Paket Exclusif', 'Paket Exclusif Isi 6', '6 x 800g', 143000, 185000, 180000, 175000],
-    ['p-2', 'PRN-PE4', 'Paket Exclusif', 'Paket Exclusif Isi 4', '4 x 800g', 100000, 135000, 130000, 125000],
-    ['p-3', 'PRN-PL6', 'Paket Lebaran', 'Paket Lebaran Isi 6', '6 toples', 102000, 135000, 130000, 125000],
-    ['p-4', 'PRN-PL4', 'Paket Lebaran', 'Paket Lebaran Isi 4', '4 toples', 75000, 100000, 95000, 90000],
-    ['p-5', 'PRN-HBC', 'Handbag Cookies', 'Handbag Cookies', '@400gr', 83000, 115000, 105000, 100000],
-    ['p-6', 'PRN-HTE', 'Hardtop', 'Hardtop Exclusif Dus', '@800gr', 79000, 110000, 105000, 100000],
-    ['p-7', 'PRN-HTS', 'Hardtop', 'Hardtop Super', '@800gr', 70000, 95000, 90000, 85000],
-    ['p-8', 'PRN-HTP', 'Hardtop', 'Hardtop Premium', '@800gr', 56000, 85000, 75000, 70000],
-    ['p-9', 'PRN-NK', 'Nastar Kombinasi', 'Nastar Kombinasi', '@800gr', 59000, 85000, 80000, 75000],
-    ['p-10', 'PRN-NJ', 'Nastar Jumbo', 'Nastar Jumbo', '@800gr', 47500, 75000, 70000, 65000],
-    ['p-11', 'PRN-KST', 'Nastar Jumbo', 'Kastengel', '@500gr', 47500, 75000, 70000, 65000],
-    ['p-12', 'PRN-PSJ', 'Nastar Jumbo', 'Putri Salju', '@700gr', 45000, 75000, 70000, 65000],
-    ['p-13', 'PRN-NLP', 'Nastar Jumbo', 'Nastar Lipat', '@500gr', 47500, 75000, 70000, 65000],
-    ['p-14', 'PRN-NSB', 'Nastar Jumbo', 'Nastar Sabit', '@500gr', 47500, 75000, 70000, 65000],
-    ['p-15', 'PRN-NTB', 'Nastar Tabung', 'Nastar Bulat', '@500gr', 42000, 70000, 65000, 60000],
-    ['p-16', 'PRN-NTS', 'Nastar Tabung', 'Nastar Sabit Tabung', '@500gr', 42000, 70000, 65000, 60000],
-    ['p-17', 'PRN-NTC', 'Nastar Tabung', 'Nastar Coklat', '@500gr', 42000, 70000, 65000, 60000],
-    ['p-18', 'PRN-SMC', 'Nastar Tabung', 'Semprit Coklat', '@500gr', 41000, 70000, 65000, 60000],
-    ['p-19', 'PRN-PST', 'Nastar Tabung', 'Putri Salju Tabung', '@500gr', 41000, 70000, 65000, 60000],
-    ['p-20', 'PRN-CMT', 'Nastar Tabung', 'Coklat Mutiara', '@500gr', 41000, 70000, 65000, 60000],
-    ['p-21', 'PRN-DHS', 'Nastar Tabung', 'Dahlia Stroberi', '@500gr', 41000, 70000, 65000, 60000],
-    ['p-22', 'PRN-NTL', 'Nastar Tabung', 'Nastar Tulip', '@500gr', 42000, 70000, 65000, 60000]
+    ['p-1', 'PRN-PE6', 'Paket Exclusif', 'Paket Exclusif Isi 6', '6 x 800g', 154000, 185000, 182000, 180000],
+    ['p-2', 'PRN-PE4', 'Paket Exclusif', 'Paket Exclusif Isi 4', '4 x 800g', 109000, 135000, 132000, 130000],
+    ['p-3', 'PRN-PL6', 'Paket Lebaran', 'Paket Lebaran Isi 6', '6 toples', 115000, 140000, 137000, 135000],
+    ['p-4', 'PRN-PL4', 'Paket Lebaran', 'Paket Lebaran Isi 4', '4 toples', 85000, 105000, 102000, 100000],
+    ['p-5', 'PRN-HBC', 'Handbag Cookies', 'Handbag Cookies', '@400gr', 92000, 115000, 112000, 110000],
+    ['p-6', 'PRN-HTE', 'Hardtop', 'Hardtop Exclusif Dus', '@800gr', 86000, 110000, 107000, 105000],
+    ['p-7', 'PRN-HTS', 'Hardtop', 'Hardtop Super', '@800gr', 77000, 95000, 92000, 90000],
+    ['p-8', 'PRN-HTP', 'Hardtop', 'Hardtop Premium', '@800gr', 63000, 85000, 82000, 80000],
+    ['p-9', 'PRN-NK', 'Nastar Kombinasi', 'Nastar Kombinasi', '@800gr', 65000, 90000, 87000, 85000],
+    ['p-10', 'PRN-NJ', 'Nastar Jumbo', 'Nastar Jumbo', '@800gr', 53500, 75000, 75000, 75000],
+    ['p-11', 'PRN-KST', 'Nastar Jumbo', 'Kastengel', '@500gr', 53500, 75000, 75000, 75000],
+    ['p-12', 'PRN-PSJ', 'Nastar Jumbo', 'Putri Salju', '@700gr', 50000, 75000, 75000, 75000],
+    ['p-13', 'PRN-NLP', 'Nastar Jumbo', 'Nastar Lipat', '@500gr', 53500, 75000, 75000, 75000],
+    ['p-14', 'PRN-NSB', 'Nastar Jumbo', 'Nastar Sabit', '@500gr', 53500, 75000, 75000, 75000],
+    ['p-15', 'PRN-NTB', 'Nastar Tabung', 'Nastar Bulat', '@500gr', 46000, 70000, 67000, 65000],
+    ['p-16', 'PRN-NTS', 'Nastar Tabung', 'Nastar Sabit Tabung', '@500gr', 46000, 70000, 67000, 65000],
+    ['p-17', 'PRN-NTC', 'Nastar Tabung', 'Nastar Coklat', '@500gr', 46000, 70000, 67000, 65000],
+    ['p-18', 'PRN-SMC', 'Nastar Tabung', 'Semprit Coklat', '@500gr', 46000, 70000, 67000, 65000],
+    ['p-19', 'PRN-PST', 'Nastar Tabung', 'Putri Salju Tabung', '@500gr', 46000, 70000, 67000, 65000],
+    ['p-20', 'PRN-CMT', 'Nastar Tabung', 'Coklat Mutiara', '@500gr', 46000, 70000, 67000, 65000],
+    ['p-21', 'PRN-DHS', 'Nastar Tabung', 'Dahlia Stroberi', '@500gr', 46000, 70000, 67000, 65000],
+    ['p-22', 'PRN-NTL', 'Nastar Tabung', 'Nastar Tulip', '@500gr', 46000, 70000, 67000, 65000]
   ];
 
   return {
@@ -97,6 +97,19 @@ function createSeedData() {
         status: 'tutup',
         tanggal_mulai: '2025-02-28',
         tanggal_selesai: '2025-04-15',
+        ambang_cashback_pcs: 35,
+        nominal_cashback: 50000,
+        tarif_packing: 3000,
+        ongkir_ref: 5000,
+        target_sweep: 'H-15',
+        target_tutup: 'H-10'
+      },
+      {
+        id: 'ramadan-2024',
+        nama: 'Ramadan 2024',
+        status: 'tutup',
+        tanggal_mulai: '2024-03-10',
+        tanggal_selesai: '2024-04-20',
         ambang_cashback_pcs: 35,
         nominal_cashback: 50000,
         tarif_packing: 3000,
@@ -172,8 +185,9 @@ function createSeedData() {
       }
     ],
     tutup_musim_snapshot: [
-      { id: 'snap-2026', periode_id: 'ramadan-2026', label: 'Ramadan 2026', omzet: 38020000, laba_kotor: 6145000, total_opex: null, total_qty: 360, catatan: 'Snapshot audit resmi 2026 (OPEX belum terpisah)' },
-      { id: 'snap-2025', periode_id: 'ramadan-2025', label: 'Ramadan 2025', omzet: 28620000, laba_kotor: 3760000, total_opex: null, total_qty: 265, catatan: 'Snapshot audit resmi 2025 (OPEX belum terpisah)' }
+      { id: 'snap-2026', periode_id: 'ramadan-2026', label: 'Ramadan 2026', omzet: 38020000, laba_kotor: 6145000, total_opex: null, total_qty: 360, cashback_est: 250000, catatan: 'Snapshot audit resmi 2026 (OPEX belum terpisah)' },
+      { id: 'snap-2025', periode_id: 'ramadan-2025', label: 'Ramadan 2025', omzet: 28620000, laba_kotor: 3760000, total_opex: null, total_qty: 265, cashback_est: 150000, catatan: 'Snapshot audit resmi 2025 (OPEX belum terpisah)' },
+      { id: 'snap-2024', periode_id: 'ramadan-2024', label: 'Ramadan 2024', omzet: 38300000, laba_kotor: 6833000, total_opex: null, total_qty: 392, cashback_est: 300000, catatan: 'Snapshot audit resmi 2024 (OPEX belum terpisah)' }
     ]
   };
 }
@@ -539,6 +553,7 @@ export async function konversiRekapKeNota({ rekap_id, item_ids, nomor_nota }) {
   const items = db.rekap_order_item.filter((i) => i.rekap_order_id === rekap_id && item_ids.includes(i.id));
   if (!items.length) throw new Error('Pilih minimal 1 item untuk dikonversi.');
 
+  const finalNomorNota = nomor_nota || `INV-${Date.now().toString().slice(-6)}`;
   const totalQty = items.reduce((a, i) => a + (Number(i.qty) || 0), 0);
   const reseller = db.reseller.find((r) => r.id === rekap.reseller_id);
   const notaId = uid('nota');
@@ -555,14 +570,14 @@ export async function konversiRekapKeNota({ rekap_id, item_ids, nomor_nota }) {
       produk_id: it.produk_id,
       jenis_mutasi: 'Terjual',
       qty: it.qty,
-      catatan: `Konversi ${nomor_nota}`,
+      catatan: `Konversi ${finalNomorNota}`,
       created_at: new Date().toISOString()
     });
   }
 
   const nota = {
     id: notaId,
-    nomor_nota: nomor_nota || `INV-${Date.now().toString().slice(-6)}`,
+    nomor_nota: finalNomorNota,
     periode_id: rekap.periode_id,
     reseller_id: rekap.reseller_id,
     zona_snapshot: reseller?.zona || 'dalam_kota',
