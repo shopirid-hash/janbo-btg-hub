@@ -3,18 +3,13 @@
    assets/store.js (State, Mode Preview/Live, Mapper SQL, RPC & Helper Global)
    ========================================================================== */
 
-// Saklar mode:
-// true  = Mode Preview Lokal (localStorage, aman untuk uji UI/UX)
-// false = Mode Produksi (terhubung ke Supabase)
 export const IS_PREVIEW = true;
 
-// Isi saat cutover produksi di Batch 4 (HANYA gunakan Anon Public Key!)
 export const SUPABASE_CONFIG = {
   url: '',
   anonKey: ''
 };
 
-// 7 jenis mutasi baku sesuai CHECK constraint public.mutasi_stok.jenis_mutasi
 export const JENIS_MUTASI_BAKU = [
   'Stok_Masuk',
   'Cacat',
@@ -25,56 +20,119 @@ export const JENIS_MUTASI_BAKU = [
   'retur_supplier'
 ];
 
-const STORAGE_KEY = 'janbo_btg_preview_db_v1';
+const STORAGE_KEY = 'janbo_btg_preview_db_v2';
 const THEME_KEY = 'janbo_btg_theme';
 
-// Inisialisasi Supabase client (hanya aktif saat IS_PREVIEW = false)
 export let supabaseClient = null;
 if (!IS_PREVIEW && window.supabase && SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey) {
   supabaseClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
 }
 
-// ==========================================================================
-// SEED DATA AWAL UNTUK MODE PREVIEW
-// ==========================================================================
 function createSeedData() {
+  const produk22 = [
+    ['p-1', 'PRN-PE6', 'Paket Exclusif', 'Paket Exclusif Isi 6', '6 x 800g', 143000, 185000, 180000, 175000],
+    ['p-2', 'PRN-PE4', 'Paket Exclusif', 'Paket Exclusif Isi 4', '4 x 800g', 100000, 135000, 130000, 125000],
+    ['p-3', 'PRN-PL6', 'Paket Lebaran', 'Paket Lebaran Isi 6', '6 toples', 102000, 135000, 130000, 125000],
+    ['p-4', 'PRN-PL4', 'Paket Lebaran', 'Paket Lebaran Isi 4', '4 toples', 75000, 100000, 95000, 90000],
+    ['p-5', 'PRN-HBC', 'Handbag Cookies', 'Handbag Cookies', '@400gr', 83000, 115000, 105000, 100000],
+    ['p-6', 'PRN-HTE', 'Hardtop', 'Hardtop Exclusif Dus', '@800gr', 79000, 110000, 105000, 100000],
+    ['p-7', 'PRN-HTS', 'Hardtop', 'Hardtop Super', '@800gr', 70000, 95000, 90000, 85000],
+    ['p-8', 'PRN-HTP', 'Hardtop', 'Hardtop Premium', '@800gr', 56000, 85000, 75000, 70000],
+    ['p-9', 'PRN-NK', 'Nastar Kombinasi', 'Nastar Kombinasi', '@800gr', 59000, 85000, 80000, 75000],
+    ['p-10', 'PRN-NJ', 'Nastar Jumbo', 'Nastar Jumbo', '@800gr', 47500, 75000, 70000, 65000],
+    ['p-11', 'PRN-KST', 'Nastar Jumbo', 'Kastengel', '@500gr', 47500, 75000, 70000, 65000],
+    ['p-12', 'PRN-PSJ', 'Nastar Jumbo', 'Putri Salju', '@700gr', 45000, 75000, 70000, 65000],
+    ['p-13', 'PRN-NLP', 'Nastar Jumbo', 'Nastar Lipat', '@500gr', 47500, 75000, 70000, 65000],
+    ['p-14', 'PRN-NSB', 'Nastar Jumbo', 'Nastar Sabit', '@500gr', 47500, 75000, 70000, 65000],
+    ['p-15', 'PRN-NTB', 'Nastar Tabung', 'Nastar Bulat', '@500gr', 42000, 70000, 65000, 60000],
+    ['p-16', 'PRN-NTS', 'Nastar Tabung', 'Nastar Sabit Tabung', '@500gr', 42000, 70000, 65000, 60000],
+    ['p-17', 'PRN-NTC', 'Nastar Tabung', 'Nastar Coklat', '@500gr', 42000, 70000, 65000, 60000],
+    ['p-18', 'PRN-SMC', 'Nastar Tabung', 'Semprit Coklat', '@500gr', 41000, 70000, 65000, 60000],
+    ['p-19', 'PRN-PST', 'Nastar Tabung', 'Putri Salju Tabung', '@500gr', 41000, 70000, 65000, 60000],
+    ['p-20', 'PRN-CMT', 'Nastar Tabung', 'Coklat Mutiara', '@500gr', 41000, 70000, 65000, 60000],
+    ['p-21', 'PRN-DHS', 'Nastar Tabung', 'Dahlia Stroberi', '@500gr', 41000, 70000, 65000, 60000],
+    ['p-22', 'PRN-NTL', 'Nastar Tabung', 'Nastar Tulip', '@500gr', 42000, 70000, 65000, 60000]
+  ];
+
   return {
     activePeriodeId: 'ramadan-2027',
     pengaturan_toko: {
       id: 'store-1',
       nama_toko: 'janbo_btg',
-      tagline: 'POS & Distribution Hub',
+      tagline: 'Purnama Butter Cookies · Batang',
       logo_url: '',
       banner_url: '',
-      footer_cetak: 'Terima kasih telah berbelanja di janbo_btg.'
+      footer_cetak: 'Sisa Akhir H-10 = 0 (Pay-As-Sold) · Terima kasih telah bermitra dengan janbo_btg.'
     },
     periode: [
-      { id: 'ramadan-2027', nama: 'Ramadan 2027', status: 'aktif', tanggal_mulai: '2027-02-01', tanggal_selesai: '2027-03-31' },
-      { id: 'ramadan-2026', nama: 'Ramadan 2026', status: 'tutup', tanggal_mulai: '2026-02-15', tanggal_selesai: '2026-04-05' },
-      { id: 'ramadan-2025', nama: 'Ramadan 2025', status: 'tutup', tanggal_mulai: '2025-02-28', tanggal_selesai: '2025-04-15' }
+      {
+        id: 'ramadan-2027',
+        nama: 'Ramadan 2027',
+        status: 'aktif',
+        tanggal_mulai: '2027-02-01',
+        tanggal_selesai: '2027-03-31',
+        ambang_cashback_pcs: 35,
+        nominal_cashback: 50000,
+        tarif_packing: 3000,
+        ongkir_ref: 5000,
+        target_sweep: 'H-15',
+        target_tutup: 'H-10'
+      },
+      {
+        id: 'ramadan-2026',
+        nama: 'Ramadan 2026',
+        status: 'tutup',
+        tanggal_mulai: '2026-02-15',
+        tanggal_selesai: '2026-04-05',
+        ambang_cashback_pcs: 35,
+        nominal_cashback: 50000,
+        tarif_packing: 3000,
+        ongkir_ref: 5000,
+        target_sweep: 'H-15',
+        target_tutup: 'H-10'
+      },
+      {
+        id: 'ramadan-2025',
+        nama: 'Ramadan 2025',
+        status: 'tutup',
+        tanggal_mulai: '2025-02-28',
+        tanggal_selesai: '2025-04-15',
+        ambang_cashback_pcs: 35,
+        nominal_cashback: 50000,
+        tarif_packing: 3000,
+        ongkir_ref: 5000,
+        target_sweep: 'H-15',
+        target_tutup: 'H-10'
+      }
     ],
     akun_kas: [
       { id: 'kas-tunai', nama: 'Kas Tunai', tipe: 'tunai', saldo_awal: 2500000, aktif: true },
       { id: 'kas-bca', nama: 'Transfer Bank', tipe: 'bank', saldo_awal: 5000000, aktif: true }
     ],
-    produk: [
-      { id: 'p-1', sku: 'JB-KRM-01', nama: 'Kurma Sukkari 500g', kategori: 'Kurma', gramasi: '500g', hpp: 38000, foto_url: '', aktif: true },
-      { id: 'p-2', sku: 'JB-KRM-02', nama: 'Kurma Khalas 1kg', kategori: 'Kurma', gramasi: '1kg', hpp: 48000, foto_url: '', aktif: true },
-      { id: 'p-3', sku: 'JB-KUE-01', nama: 'Nastar Premium Toples', kategori: 'Kue Kering', gramasi: '450g', hpp: 55000, foto_url: '', aktif: true },
-      { id: 'p-4', sku: 'JB-KUE-02', nama: 'Kastengel Keju Edam', kategori: 'Kue Kering', gramasi: '450g', hpp: 60000, foto_url: '', aktif: true }
-    ],
-    harga_periode: [
-      { id: 'hp-1', produk_id: 'p-1', periode_id: 'ramadan-2027', harga_ecer: 55000, harga_semi_grosir: 50000, harga_reseller: 46000 },
-      { id: 'hp-2', produk_id: 'p-2', periode_id: 'ramadan-2027', harga_ecer: 68000, harga_semi_grosir: 62000, harga_reseller: 58000 },
-      { id: 'hp-3', produk_id: 'p-3', periode_id: 'ramadan-2027', harga_ecer: 80000, harga_semi_grosir: 74000, harga_reseller: 68000 },
-      { id: 'hp-4', produk_id: 'p-4', periode_id: 'ramadan-2027', harga_ecer: 85000, harga_semi_grosir: 79000, harga_reseller: 73000 }
-    ],
+    produk: produk22.map(([id, sku, kategori, nama, gramasi, hpp, _e, _s, _r]) => ({
+      id,
+      sku,
+      nama,
+      kategori,
+      gramasi,
+      hpp,
+      foto_url: '',
+      aktif: true
+    })),
+    harga_periode: produk22.map(([id, _s, _k, _n, _g, _h, ecer, semi, reseller], idx) => ({
+      id: `hp-${idx + 1}`,
+      produk_id: id,
+      periode_id: 'ramadan-2027',
+      harga_ecer: ecer,
+      harga_semi_grosir: semi,
+      harga_reseller: reseller
+    })),
     mutasi_stok: [
-      { id: 'm-1', periode_id: 'ramadan-2027', produk_id: 'p-1', jenis_mutasi: 'Stok_Masuk', qty: 120, catatan: 'Stok awal batch 1', created_at: '2026-12-20T08:00:00Z' },
-      { id: 'm-2', periode_id: 'ramadan-2027', produk_id: 'p-2', jenis_mutasi: 'Stok_Masuk', qty: 90, catatan: 'Stok awal batch 1', created_at: '2026-12-20T08:05:00Z' },
-      { id: 'm-3', periode_id: 'ramadan-2027', produk_id: 'p-3', jenis_mutasi: 'Stok_Masuk', qty: 60, catatan: 'Produksi gelombang 1', created_at: '2026-12-21T09:00:00Z' },
-      { id: 'm-4', periode_id: 'ramadan-2027', produk_id: 'p-4', jenis_mutasi: 'Stok_Masuk', qty: 40, catatan: 'Produksi gelombang 1', created_at: '2026-12-21T09:15:00Z' },
-      { id: 'm-5', periode_id: 'ramadan-2027', produk_id: 'p-1', jenis_mutasi: 'Titip_Toko', qty: 20, catatan: 'Titip Toko Berkah', created_at: '2026-12-22T10:00:00Z' }
+      { id: 'm-1', periode_id: 'ramadan-2027', produk_id: 'p-7', jenis_mutasi: 'Stok_Masuk', qty: 60, catatan: 'Batch 1 Hardtop Super', created_at: '2026-12-20T08:00:00Z' },
+      { id: 'm-2', periode_id: 'ramadan-2027', produk_id: 'p-8', jenis_mutasi: 'Stok_Masuk', qty: 50, catatan: 'Batch 1 Hardtop Premium', created_at: '2026-12-20T08:05:00Z' },
+      { id: 'm-3', periode_id: 'ramadan-2027', produk_id: 'p-3', jenis_mutasi: 'Stok_Masuk', qty: 40, catatan: 'Batch 1 Paket Lebaran Isi 6', created_at: '2026-12-21T09:00:00Z' },
+      { id: 'm-4', periode_id: 'ramadan-2027', produk_id: 'p-9', jenis_mutasi: 'Stok_Masuk', qty: 24, catatan: 'Batch 1 Nastar Kombinasi', created_at: '2026-12-21T09:15:00Z' },
+      { id: 'm-5', periode_id: 'ramadan-2027', produk_id: 'p-7', jenis_mutasi: 'Titip_Toko', qty: 15, catatan: 'Titip Toko Berkah', created_at: '2026-12-22T10:00:00Z' }
     ],
     reseller: [
       { id: 'res-walkin', kode_reseller: 'WALK-IN', nama: 'Walk-In / Pelanggan Umum', kontak: '-', alamat: 'Pembelian langsung di tempat', zona: 'dalam_kota', is_dropship: false },
@@ -89,14 +147,14 @@ function createSeedData() {
       { id: 'ro-1', periode_id: 'ramadan-2027', reseller_id: 'res-1', status: 'terbuka', catatan: 'PO tahap awal', created_at: '2026-12-25T10:00:00Z' }
     ],
     rekap_order_item: [
-      { id: 'roi-1', rekap_order_id: 'ro-1', produk_id: 'p-1', qty: 12, catatan: 'Kirim sore' },
+      { id: 'roi-1', rekap_order_id: 'ro-1', produk_id: 'p-7', qty: 12, catatan: 'Kirim sore' },
       { id: 'roi-2', rekap_order_id: 'ro-1', produk_id: 'p-3', qty: 6, catatan: '' }
     ],
     titipan: [
       { id: 'tip-1', periode_id: 'ramadan-2027', toko_titipan_id: 'tt-1', nomor_surat: 'TT-2027-001', status: 'aktif', tanggal_titip: '2026-12-22', catatan: 'Display rak depan' }
     ],
     titipan_item: [
-      { id: 'ti-1', titipan_id: 'tip-1', produk_id: 'p-1', qty_titip: 20, qty_terjual: 5, qty_retur: 0 }
+      { id: 'ti-1', titipan_id: 'tip-1', produk_id: 'p-7', qty_titip: 15, qty_terjual: 3, qty_retur: 0 }
     ],
     nota: [],
     nota_item: [],
@@ -107,22 +165,19 @@ function createSeedData() {
       {
         id: 'k-1',
         tipe: 'wa_broadcast',
-        judul: 'Promo Early Bird Kurma Sukkari',
-        isi: 'Assalamualaikum! Open PO Kurma Sukkari 500g kualitas premium. Harga khusus reseller mulai 10 pcs. Yuk amankan stok sekarang!',
+        judul: 'Promo Early Bird Purnama Butter Cookies',
+        isi: 'Assalamualaikum! Open PO Purnama Butter Cookies (Hardtop, Paket Lebaran, Nastar). Cashback Rp50.000 / 35 pcs. Yuk amankan stok sekarang!',
         media_url: '',
         created_at: '2026-12-24T08:00:00Z'
       }
     ],
     tutup_musim_snapshot: [
-      { id: 'snap-2026', periode_id: 'ramadan-2026', label: 'Ramadan 2026', omzet: 68500000, laba_kotor: 19200000, total_opex: 4100000, total_qty: 1120, catatan: 'Data historis' },
-      { id: 'snap-2025', periode_id: 'ramadan-2025', label: 'Ramadan 2025', omzet: 49200000, laba_kotor: 13800000, total_opex: 3200000, total_qty: 840, catatan: 'Data historis' }
+      { id: 'snap-2026', periode_id: 'ramadan-2026', label: 'Ramadan 2026', omzet: 38020000, laba_kotor: 6145000, total_opex: null, total_qty: 360, catatan: 'Snapshot audit resmi 2026 (OPEX belum terpisah)' },
+      { id: 'snap-2025', periode_id: 'ramadan-2025', label: 'Ramadan 2025', omzet: 28620000, laba_kotor: 3760000, total_opex: null, total_qty: 265, catatan: 'Snapshot audit resmi 2025 (OPEX belum terpisah)' }
     ]
   };
 }
 
-// ==========================================================================
-// MANAJEMEN STATE LOKAL
-// ==========================================================================
 function loadDB() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -156,9 +211,6 @@ export function uid(prefix = 'id') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-// ==========================================================================
-// FORMATTER & UI HELPER GLOBAL (TOAST, MODAL, TEMA)
-// ==========================================================================
 export function formatRupiah(nominal = 0) {
   const n = Number(nominal) || 0;
   return new Intl.NumberFormat('id-ID', {
@@ -226,11 +278,21 @@ export function getSavedTheme() {
   return localStorage.getItem(THEME_KEY) || 'light';
 }
 
-// ==========================================================================
-// GETTER DATA & AGREGASI (DIPAKAI LINTAS MODUL)
-// ==========================================================================
 export function getActivePeriodeId() {
   return db.activePeriodeId || db.periode[0]?.id || 'ramadan-2027';
+}
+
+export function getActivePeriodeConfig(periodeId = getActivePeriodeId()) {
+  return db.periode.find((p) => p.id === periodeId) || {
+    id: periodeId,
+    nama: periodeId,
+    ambang_cashback_pcs: 35,
+    nominal_cashback: 50000,
+    tarif_packing: 3000,
+    ongkir_ref: 5000,
+    target_sweep: 'H-15',
+    target_tutup: 'H-10'
+  };
 }
 
 export function setActivePeriodeId(periodeId) {
@@ -260,9 +322,26 @@ export function getHargaPeriode(produkId, periodeId = getActivePeriodeId()) {
   };
 }
 
+export function getStokTerpesanMap(periodeId = getActivePeriodeId()) {
+  const map = new Map();
+  const rekapIds = new Set(
+    (db.rekap_order || [])
+      .filter((r) => r.periode_id === periodeId && r.status === 'terbuka')
+      .map((r) => r.id)
+  );
+  for (const it of db.rekap_order_item || []) {
+    if (!rekapIds.has(it.rekap_order_id)) continue;
+    map.set(it.produk_id, (map.get(it.produk_id) || 0) + (Number(it.qty) || 0));
+  }
+  return map;
+}
+
 export function getPosisiStok(periodeId = getActivePeriodeId()) {
   const map = new Map();
+  const terpesanMap = getStokTerpesanMap(periodeId);
+
   for (const p of db.produk) {
+    const terpesan = terpesanMap.get(p.id) || 0;
     map.set(p.id, {
       produk_id: p.id,
       sku: p.sku,
@@ -279,6 +358,8 @@ export function getPosisiStok(periodeId = getActivePeriodeId()) {
       terjual: 0,
       retur_supplier: 0,
       siap_jual: 0,
+      stok_terpesan: terpesan,
+      stok_ready: 0,
       dititip: 0
     });
   }
@@ -323,6 +404,11 @@ export function getPosisiStok(periodeId = getActivePeriodeId()) {
         break;
     }
   }
+
+  for (const row of map.values()) {
+    row.stok_ready = row.siap_jual - row.stok_terpesan;
+  }
+
   return Array.from(map.values());
 }
 
@@ -346,9 +432,6 @@ export function getPiutangNota(periodeId = getActivePeriodeId()) {
   };
 }
 
-// ==========================================================================
-// HELPER BATCH MULTI-VARIAN & RPC ATOMIK
-// ==========================================================================
 export function createMutasiBatch(items = [], periodeId = getActivePeriodeId()) {
   const now = new Date().toISOString();
   const created = items
@@ -465,7 +548,6 @@ export async function konversiRekapKeNota({ rekap_id, item_ids, nomor_nota }) {
   };
   db.nota.unshift(nota);
 
-  // Hapus item yang sudah dikonversi
   db.rekap_order_item = db.rekap_order_item.filter((i) => !item_ids.includes(i.id));
   const sisa = db.rekap_order_item.filter((i) => i.rekap_order_id === rekap_id).length;
   if (sisa === 0) rekap.status = 'dinota';
@@ -522,9 +604,6 @@ export async function opnameTarikH15({ titipan_item_id, qty_terjual, qty_retur }
   return item;
 }
 
-// ==========================================================================
-// UPLOAD MEDIA, AI COPYWRITING, REKAP EXCEL & SNAPSHOT PERIODE
-// ==========================================================================
 export async function uploadMedia(file) {
   if (!file) return '';
   return new Promise((resolve, reject) => {
@@ -535,7 +614,7 @@ export async function uploadMedia(file) {
   });
 }
 
-export async function generateKontenAI({ tipe = 'wa_broadcast', produkNama = 'Produk janbo_btg', keunggulan = 'kualitas premium & harga reseller ramah' }) {
+export async function generateKontenAI({ tipe = 'wa_broadcast', produkNama = 'Purnama Butter Cookies', keunggulan = 'kualitas premium & cashback Rp50rb/35 pcs' }) {
   if (tipe === 'prompt_video') {
     return `Vertical 9:16 commercial video prompt: Close-up sinematik ${produkNama} dengan pencahayaan hangat keemasan, teks overlay "${keunggulan}", transisi cepat ke packing rapi, tutup dengan CTA "Order via WhatsApp janbo_btg".`;
   }
