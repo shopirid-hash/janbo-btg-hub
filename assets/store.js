@@ -179,13 +179,24 @@ function createSeedData() {
 }
 
 function loadDB() {
+  const seed = createSeedData();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      return {
+        ...seed,
+        ...parsed,
+        pengaturan_toko: { ...seed.pengaturan_toko, ...(parsed.pengaturan_toko || {}) },
+        periode: Array.isArray(parsed.periode) && parsed.periode.length ? parsed.periode : seed.periode,
+        tutup_musim_snapshot: Array.isArray(parsed.tutup_musim_snapshot) && parsed.tutup_musim_snapshot.length
+          ? parsed.tutup_musim_snapshot
+          : seed.tutup_musim_snapshot
+      };
+    }
   } catch (e) {
     console.warn('Gagal membaca localStorage, menggunakan seed baru.', e);
   }
-  const seed = createSeedData();
   saveDB(seed);
   return seed;
 }
@@ -220,11 +231,12 @@ export function formatRupiah(nominal = 0) {
   }).format(n);
 }
 
-export function formatTanggal(iso) {
-  if (!iso) return '-';
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return String(iso);
-  return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
+/**
+ * Guard historis: OPEX kosong/null ditampilkan sebagai 'Belum dicatat' (bukan #REF! atau Rp0)
+ */
+export function formatOpex(nominal) {
+  if (nominal === null || nominal === undefined || nominal === '') return 'Belum dicatat';
+  return formatRupiah(nominal);
 }
 
 export function toast(message, type = 'info', duration = 3200) {
