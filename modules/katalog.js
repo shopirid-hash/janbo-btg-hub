@@ -12,6 +12,7 @@ import {
   getPosisiStok,
   getPengaturanToko,
   uploadMedia,
+  escapeHtml,
   formatRupiah,
   openModal,
   closeModal,
@@ -23,15 +24,6 @@ let selectedKategori = 'semua';
 let selectedStatus = 'aktif';
 let viewMode = 'table'; // 'table' | 'grid'
 let sortBy = 'nama_asc'; // 'nama_asc' | 'harga_asc' | 'harga_desc' | 'stok_desc'
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function getPeriodeLabel(periodeId) {
   const p = db.periode.find((item) => item.id === periodeId);
@@ -494,48 +486,57 @@ export async function render(container) {
       </div>
     </div>
 
-    <div class="card" style="padding: 16px;">
-      <div class="toolbar no-print" style="flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color); margin-bottom: 14px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-          <div style="position: relative; flex: 1; min-width: 240px; max-width: 380px;">
-            <input id="kat-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau kategori..." value="${escapeHtml(searchQuery)}" style="font-size: 13px;" />
-          </div>
-          <div class="toolbar-group">
-            <div style="display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-surface-alt);">
-              <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : ''}" data-view="table" style="border: none; border-radius: 0; font-size: 12px;">Tabel</button>
-              <button type="button" class="btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : ''}" data-view="grid" style="border: none; border-radius: 0; font-size: 12px;">Kartu</button>
-            </div>
-            <button id="btn-kat-print" class="btn btn-sm" type="button">Share / Cetak Pricelist</button>
-            <button id="btn-kat-add" class="btn btn-primary btn-sm" type="button">+ Tambah Produk</button>
+    <!-- SWITCHER TAMPILAN MODERN (TABEL / KARTU) -->
+    <div class="no-print" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 14px;">
+      <div style="display: inline-flex; padding: 4px; border-radius: 12px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); gap: 4px;">
+        <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : ''}" data-view="table" style="border: none; box-shadow: none;">
+          Tampilan Tabel <span class="badge badge-neutral" style="margin-left: 4px; font-size: 10.5px;">${filtered.length}</span>
+        </button>
+        <button type="button" class="btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : ''}" data-view="grid" style="border: none; box-shadow: none;">
+          Tampilan Kartu <span class="badge badge-neutral" style="margin-left: 4px; font-size: 10.5px;">${filtered.length}</span>
+        </button>
+      </div>
+      <div class="toolbar-group">
+        <button id="btn-kat-print" class="btn btn-sm" type="button">Share / Cetak Pricelist</button>
+        <button id="btn-kat-add" class="btn btn-primary btn-sm" type="button">+ Tambah Produk</button>
+      </div>
+    </div>
+
+    <!-- KARTU UTAMA KATALOG PRODUK -->
+    <section class="card" style="padding: 20px; border-radius: 16px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
+      <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
+        <div>
+          <h3 class="card-title" style="font-size: 15.5px; margin: 0;">Daftar Katalog &amp; Harga Periode</h3>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
+            Periode aktif: <strong>${escapeHtml(getPeriodeLabel(periodeId))}</strong> &middot; Menampilkan <strong>${filtered.length}</strong> produk
           </div>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <select id="kat-filter-kategori" class="select-compact" style="font-size: 12px;">
-            <option value="semua">Semua Kategori</option>
-            ${categories.map((c) => `<option value="${escapeHtml(c)}" ${selectedKategori === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-          </select>
-          <select id="kat-filter-status" class="select-compact" style="font-size: 12px;">
-            <option value="aktif" ${selectedStatus === 'aktif' ? 'selected' : ''}>Status: Aktif</option>
-            <option value="nonaktif" ${selectedStatus === 'nonaktif' ? 'selected' : ''}>Status: Nonaktif</option>
-            <option value="semua" ${selectedStatus === 'semua' ? 'selected' : ''}>Semua Status</option>
-          </select>
-          <select id="kat-sort" class="select-compact" style="font-size: 12px;">
-            <option value="nama_asc" ${sortBy === 'nama_asc' ? 'selected' : ''}>Urut: Nama (A-Z)</option>
-            <option value="harga_asc" ${sortBy === 'harga_asc' ? 'selected' : ''}>Urut: Harga Termurah</option>
-            <option value="harga_desc" ${sortBy === 'harga_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
-            <option value="stok_desc" ${sortBy === 'stok_desc' ? 'selected' : ''}>Urut: Stok Terbanyak</option>
-          </select>
-          <span style="margin-left: auto; font-size: 12px; color: var(--text-muted);">
-            Menampilkan <strong>${filtered.length}</strong> produk
-          </span>
-        </div>
+      </div>
+
+      <div class="no-print" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border-radius: 12px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); margin-bottom: 16px;">
+        <input id="kat-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau kategori..." value="${escapeHtml(searchQuery)}" style="font-size: 12.5px; padding: 6px 12px; flex: 1; min-width: 220px;" />
+        <select id="kat-filter-kategori" class="select-compact" style="font-size: 12px;">
+          <option value="semua">Semua Kategori</option>
+          ${categories.map((c) => `<option value="${escapeHtml(c)}" ${selectedKategori === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+        </select>
+        <select id="kat-filter-status" class="select-compact" style="font-size: 12px;">
+          <option value="aktif" ${selectedStatus === 'aktif' ? 'selected' : ''}>Status: Aktif</option>
+          <option value="nonaktif" ${selectedStatus === 'nonaktif' ? 'selected' : ''}>Status: Nonaktif</option>
+          <option value="semua" ${selectedStatus === 'semua' ? 'selected' : ''}>Semua Status</option>
+        </select>
+        <select id="kat-sort" class="select-compact" style="font-size: 12px;">
+          <option value="nama_asc" ${sortBy === 'nama_asc' ? 'selected' : ''}>Urut: Nama (A-Z)</option>
+          <option value="harga_asc" ${sortBy === 'harga_asc' ? 'selected' : ''}>Urut: Harga Termurah</option>
+          <option value="harga_desc" ${sortBy === 'harga_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
+          <option value="stok_desc" ${sortBy === 'stok_desc' ? 'selected' : ''}>Urut: Stok Terbanyak</option>
+        </select>
       </div>
 
       ${
         viewMode === 'table'
           ? `
-      <div class="table-wrap">
-        <table class="table" style="font-size: 12.5px;">
+      <div class="table-wrap" style="border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden;">
+        <table class="table" style="font-size: 12.5px; margin: 0;">
           <thead>
             <tr>
               <th>Produk</th>
@@ -646,7 +647,7 @@ export async function render(container) {
       </div>
       `
       }
-    </div>
+    </section>
   `;
 
   container.querySelector('#kat-search').addEventListener('input', (e) => {
