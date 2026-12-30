@@ -54,7 +54,7 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-function getProdukById(id) {
+/**
  * Modal catat mutasi stok multi-varian sekaligus
  * @param {Function} onSaved
  * @param {string|null} defaultProdukId - Opsional jika dibuka dari tombol cepat baris tabel
@@ -325,12 +325,15 @@ export async function render(container) {
                             <td style="white-space: nowrap;">
                               <code style="padding: 2px 6px; border-radius: 5px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); font-size: 11px; font-weight: 600;">${escapeHtml(r.sku)}</code>
                             </td>
-                            <td style="white-space: nowrap;">
-                              <div style="font-weight: 600; font-size: 13px;">${escapeHtml(p?.nama || m.produk_id)}</div>
-                              <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p?.sku || '-')}</div>
+                            <td class="num">${r.stok_masuk}</td>
+                            <td class="num">${r.titip_toko}</td>
+                            <td class="num">${r.terjual + r.terjual_toko}</td>
+                            <td class="num">${r.cacat + r.retur_toko + r.retur_supplier}</td>
+                            <td class="num"><strong>${r.dititip}</strong></td>
+                            <td class="num"><span class="badge ${badgeClass}" style="font-size: 11px;">${r.siap_jual} pcs</span></td>
+                            <td class="no-print" style="text-align: right; white-space: nowrap;">
+                              <button type="button" class="btn btn-sm" data-quick-mut="${r.produk_id}" style="padding: 5px 10px; font-size: 11.5px;">+ Mutasi</button>
                             </td>
-                            <td class="num"><strong>${m.qty}</strong></td>
-                            <td style="color: var(--text-secondary);">${escapeHtml(m.catatan || '-')}</td>
                           </tr>
                         `;
                       })
