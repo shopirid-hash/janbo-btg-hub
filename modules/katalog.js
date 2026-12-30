@@ -1,6 +1,6 @@
 /* ==========================================================================
    JANBO_BTG — POS & DISTRIBUTION HUB
-   modules/katalog.js (Master SKU, Harga per Periode & Upload Foto Produk)
+   modules/katalog.js (Master SKU, Harga per Periode, Upload Foto & Share Pricelist)
    ========================================================================== */
 
 import {
@@ -10,6 +10,7 @@ import {
   getActivePeriodeId,
   getHargaPeriode,
   getPosisiStok,
+  getPengaturanToko,
   uploadMedia,
   formatRupiah,
   openModal,
@@ -49,6 +50,190 @@ function upsertHargaPeriode(produkId, periodeId, { harga_ecer, harga_semi_grosir
       harga_reseller: Number(harga_reseller) || 0
     });
   }
+}
+
+/**
+ * Modal Share / Cetak Pricelist (Aman: Bisa sembunyikan HPP & Margin)
+ */
+function openSharePricelistModal(produkList, periodeId) {
+  const toko = getPengaturanToko() || {};
+  const namaToko = toko.nama_toko || 'janbo_btg';
+  const tagline = toko.tagline || 'POS & Distribution Hub';
+  const periodeLabel = getPeriodeLabel(periodeId);
+
+  const bodyEl = document.createElement('div');
+  bodyEl.innerHTML = `
+    <div class="form-group">
+      <label class="form-label" for="pl-mode">Pilih Audiens / Mode Pricelist</label>
+      <select id="pl-mode" class="select">
+        <option value="reseller">Mode Reseller (Tanpa HPP &amp; Margin)</option>
+        <option value="ecer">Mode Pelanggan / Ecer (Tanpa HPP &amp; Harga Reseller)</option>
+        <option value="internal">Mode Internal / Owner (Lengkap dengan HPP &amp; Margin)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="pl-custom-title">Nama Toko / Header (White-Label)</label>
+      <input id="pl-custom-title" class="input" type="text" value="${namaToko}" placeholder="Contoh: Kurma Berkah / Toko Anda" />
+      <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+        Kosongkan atau ubah jika ingin membagikan daftar harga dengan nama berbeda.
+      </div>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="pl-preview-text">Pratinjau Teks WhatsApp (Siap Salin)</label>
+      <textarea id="pl-preview-text" class="input" rows="8" readonly style="font-family: monospace; font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
+    </div>
+  `;
+
+  function buildWAText(mode, customName) {
+    const header = customName.trim() || namaToko;
+    const lines = [
+      `*DAFTAR HARGA — ${header.toUpperCase()}*`,
+      `${tagline} | Periode: ${periodeLabel}`,
+      `--------------------------------`
+    ];
+    produkList
+      .filter((p) => p.aktif !== false)
+      .forEach((p, idx) => {
+        const hp = getHargaPeriode(p.id, periodeId);
+        lines.push(`${idx + 1}. *${p.nama}* (${p.gramasi || '-'})`);
+        if (mode === 'ecer') {
+          lines.push(`   Harga Ecer: ${formatRupiah(hp.harga_ecer)}`);
+        } else if (mode === 'reseller') {
+          lines.push(`   Ecer: ${formatRupiah(hp.harga_ecer)} | Reseller: *${formatRupiah(hp.harga_reseller)}*`);
+        } else {
+          const margin = (Number(hp.harga_reseller) || 0) - (Number(p.hpp) || 0);
+          lines.push(`   HPP: ${formatRupiah(p.hpp)} | Ecer: ${formatRupiah(hp.harga_ecer)} | Res: ${formatRupiah(hp.harga_reseller)} (Margin: ${formatRupiah(margin)})`);
+        }
+      });
+    lines.push(`--------------------------------`);
+    lines.push(toko.footer_cetak || `Terima kasih telah berbelanja di ${header}.`);
+    return lines.join('\n');
+  }
+
+  function updatePreview() {
+    const mode = bodyEl.querySelector('#pl-mode').value;
+    const customName = bodyEl.querySelector('#pl-custom-title').value;
+    bodyEl.querySelector('#pl-preview-text').value = buildWAText(mode, customName);
+  }
+
+  bodyEl.querySelector('#pl-mode').addEventListener('change', updatePreview);
+  bodyEl.querySelector('#pl-custom-title').addEventListener('input', updatePreview);
+  updatePreview();
+
+  const footerEl = document.createElement('div');
+  footerEl.style.cssText = 'display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; width: 100%;';
+  footerEl.innerHTML = `
+    <button type="button" class="btn" id="btn-pl-cancel">Tutup</button>
+    <button type="button" class="btn" id="btn-pl-copy">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      Salin Teks WA
+    </button>
+    <button type="button" class="btn btn-primary" id="btn-pl-print">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+      Cetak / Simpan PDF
+    </button>
+  `;
+
+  openModal({
+    title: 'Share & Cetak Pricelist',
+    body: bodyEl,
+    footer: footerEl
+  });
+
+  footerEl.querySelector('#btn-pl-cancel').addEventListener('click', closeModal);
+  footerEl.querySelector('#btn-pl-copy').addEventListener('click', async () => {
+    const text = bodyEl.querySelector('#pl-preview-text').value;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Teks pricelist berhasil disalin! Siap paste ke WhatsApp.', 'success');
+    } catch (_) {
+      bodyEl.querySelector('#pl-preview-text').select();
+      document.execCommand('copy');
+      toast('Teks pricelist berhasil disalin!', 'success');
+    }
+  });
+
+  footerEl.querySelector('#btn-pl-print').addEventListener('click', () => {
+    const mode = bodyEl.querySelector('#pl-mode').value;
+    const customName = bodyEl.querySelector('#pl-custom-title').value.trim() || namaToko;
+    const activeItems = produkList.filter((p) => p.aktif !== false);
+
+    const rowsHtml = activeItems
+      .map((p, idx) => {
+        const hp = getHargaPeriode(p.id, periodeId);
+        const margin = (Number(hp.harga_reseller) || 0) - (Number(p.hpp) || 0);
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td><strong>${p.nama}</strong><br><small style="color:#666;">${p.gramasi || '-'}</small></td>
+            <td>${p.sku}</td>
+            <td>${p.kategori || '-'}</td>
+            ${mode === 'internal' ? `<td style="text-align:right;">${formatRupiah(p.hpp)}</td>` : ''}
+            <td style="text-align:right;">${formatRupiah(hp.harga_ecer)}</td>
+            ${mode !== 'ecer' ? `<td style="text-align:right;"><strong>${formatRupiah(hp.harga_reseller)}</strong></td>` : ''}
+            ${mode === 'internal' ? `<td style="text-align:right;">${formatRupiah(margin)}</td>` : ''}
+          </tr>
+        `;
+      })
+      .join('');
+
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) {
+      toast('Izinkan popup browser untuk mencetak Pricelist.', 'warning');
+      return;
+    }
+    win.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Pricelist — ${customName}</title>
+        <style>
+          body { font-family: Arial, sans-serif; color: #1c1917; padding: 24px; }
+          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #d97706; padding-bottom: 12px; margin-bottom: 18px; }
+          h1 { margin: 0; font-size: 22px; color: #1c1917; }
+          .sub { font-size: 12px; color: #57534e; margin-top: 4px; }
+          table { width: 100%; border-collapse: collapse; font-size: 13px; }
+          th, td { border: 1px solid #d6d3d1; padding: 8px 10px; }
+          th { background: #fef3c7; text-align: left; font-size: 11.5px; text-transform: uppercase; }
+          .footer { margin-top: 20px; font-size: 11.5px; color: #78716c; text-align: center; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <h1>${customName}</h1>
+            <div class="sub">${tagline}</div>
+          </div>
+          <div style="text-align:right;">
+            <strong>DAFTAR HARGA (${mode === 'ecer' ? 'PELANGGAN' : mode === 'reseller' ? 'RESELLER' : 'INTERNAL'})</strong>
+            <div class="sub">Periode: ${periodeLabel}</div>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px;text-align:center;">No</th>
+              <th>Produk</th>
+              <th>SKU</th>
+              <th>Kategori</th>
+              ${mode === 'internal' ? '<th style="text-align:right;">HPP</th>' : ''}
+              <th style="text-align:right;">Harga Ecer</th>
+              ${mode !== 'ecer' ? '<th style="text-align:right;">Harga Reseller</th>' : ''}
+              ${mode === 'internal' ? '<th style="text-align:right;">Margin</th>' : ''}
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="footer">${toko.footer_cetak || `Terima kasih telah berbelanja di ${customName}.`}</div>
+        <script>window.onload = () => { window.print(); };</script>
+      </body>
+      </html>
+    `);
+    win.document.close();
+  });
 }
 
 function openProdukModal(produk = null, onSaved = () => {}) {
@@ -239,7 +424,6 @@ export async function render(container) {
     return matchStatus && matchKategori && matchQuery;
   });
 
-  // Urutkan hasil filter
   filtered = [...filtered].sort((a, b) => {
     const hpA = getHargaPeriode(a.id, periodeId).harga_reseller || 0;
     const hpB = getHargaPeriode(b.id, periodeId).harga_reseller || 0;
@@ -317,8 +501,8 @@ export async function render(container) {
               </button>
             </div>
             <button id="btn-kat-print" class="btn btn-sm" type="button" style="font-size: 12px; gap: 6px; padding: 7px 12px;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              Cetak Pricelist
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+              Share / Cetak Pricelist
             </button>
             <button id="btn-kat-add" class="btn btn-primary btn-sm" type="button" style="font-size: 12px; gap: 6px; padding: 7px 14px;">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width: 14px; height: 14px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
@@ -501,7 +685,7 @@ export async function render(container) {
     });
   });
 
-  container.querySelector('#btn-kat-print').addEventListener('click', () => window.print());
+  container.querySelector('#btn-kat-print').addEventListener('click', () => openSharePricelistModal(filtered, periodeId));
   container.querySelector('#btn-kat-add').addEventListener('click', () => openProdukModal(null, () => render(container)));
 
   container.querySelectorAll('[data-action="edit"]').forEach((btn) => {
