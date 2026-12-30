@@ -101,19 +101,24 @@ function openRestockModal(posisi, periodeId) {
     const rowsHtml = posisi
       .filter((r) => r.aktif !== false)
       .map((r) => {
-        const saran = Math.max(0, target + r.stok_terpesan - r.siap_jual);
+        const saran = Math.max(0, target - r.stok_ready);
         const estHpp = saran * (Number(r.hpp) || 0);
         if (saran > 0) {
           perluPesan.push({ ...r, saran, estHpp });
           totalQty += saran;
           totalHpp += estHpp;
         }
+        const badgeStatus = r.stok_ready < 0
+          ? `<span class="badge badge-danger">menunggu_kloter</span>`
+          : saran > 0
+            ? `<span class="badge badge-warning">+${saran}</span>`
+            : `<span class="badge badge-success">Aman</span>`;
         return `
           <tr>
             <td><strong>${escapeHtml(r.nama)}</strong><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(r.sku)}</div></td>
             <td class="num">${r.stok_ready}</td>
             <td class="num">${r.stok_terpesan}</td>
-            <td class="num">${saran > 0 ? `<span class="badge badge-warning">+${saran}</span>` : `<span class="badge badge-success">Aman</span>`}</td>
+            <td class="num">${badgeStatus}</td>
             <td class="num">${saran > 0 ? formatRupiah(estHpp) : '-'}</td>
           </tr>
         `;
