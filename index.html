@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
-  <!-- Tema utama (dibuat pada Batch 0 - Tahap 2) -->
-  <link rel="stylesheet" href="assets/theme.css" />
+  <!-- Tema utama dengan cache-buster -->
+  <link rel="stylesheet" href="assets/theme.css?v=3" />
 
   <!-- Library eksternal ringan: Supabase JS v2 & SheetJS (ekspor .xlsx) -->
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
@@ -32,6 +32,9 @@
           <div id="brand-name" class="brand-name">janbo_btg</div>
           <div id="brand-tagline" class="brand-tagline">POS &amp; Distribution Hub</div>
         </div>
+        <button id="btn-sidebar-collapse" class="icon-btn desktop-only" type="button" title="Ciutkan / Lebarkan menu" aria-label="Ciutkan menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+        </button>
         <button id="btn-sidebar-close" class="icon-btn mobile-only" type="button" aria-label="Tutup menu">
           &times;
         </button>
