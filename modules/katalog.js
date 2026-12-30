@@ -202,7 +202,7 @@ function openSharePricelistModal(produkList, periodeId) {
       <html lang="id">
       <head>
         <meta charset="UTF-8" />
-        <title>Pricelist — ${customName}</title>
+        <title>Pricelist — ${escapeHtml(customName)}</title>
         <style>
           body { font-family: Arial, sans-serif; color: #1c1917; padding: 24px; }
           .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #d97706; padding-bottom: 12px; margin-bottom: 18px; }
@@ -217,12 +217,12 @@ function openSharePricelistModal(produkList, periodeId) {
       <body>
         <div class="header">
           <div>
-            <h1>${customName}</h1>
-            <div class="sub">${tagline}</div>
+            <h1>${escapeHtml(customName)}</h1>
+            <div class="sub">${escapeHtml(tagline)}</div>
           </div>
           <div style="text-align:right;">
             <strong>DAFTAR HARGA (${mode === 'ecer' ? 'PELANGGAN' : mode === 'reseller' ? 'RESELLER' : 'INTERNAL'})</strong>
-            <div class="sub">Periode: ${periodeLabel}</div>
+            <div class="sub">Periode: ${escapeHtml(periodeLabel)}</div>
           </div>
         </div>
         <table>
@@ -241,7 +241,7 @@ function openSharePricelistModal(produkList, periodeId) {
           </thead>
           <tbody>${rowsHtml}</tbody>
         </table>
-        <div class="footer">${toko.footer_cetak || `Terima kasih telah berbelanja di ${customName}.`}</div>
+        <div class="footer">${escapeHtml(toko.footer_cetak || `Terima kasih telah berbelanja di ${customName}.`)}</div>
         <script>window.onload = () => { window.print(); };</script>
       </body>
       </html>
@@ -265,23 +265,23 @@ function openProdukModal(produk = null, onSaved = () => {}) {
     <div class="form-grid">
       <div class="form-group">
         <label class="form-label" for="inp-sku">SKU *</label>
-        <input id="inp-sku" class="input" type="text" required placeholder="JB-KRM-03" value="${isEdit ? produk.sku : ''}" />
+        <input id="inp-sku" class="input" type="text" required placeholder="JB-KRM-03" value="${isEdit ? escapeHtml(produk.sku) : ''}" />
       </div>
       <div class="form-group">
         <label class="form-label" for="inp-kategori">Kategori *</label>
-        <input id="inp-kategori" class="input" type="text" required placeholder="Kurma / Kue Kering" value="${isEdit ? produk.kategori || '' : ''}" />
+        <input id="inp-kategori" class="input" type="text" required placeholder="Kurma / Kue Kering" value="${isEdit ? escapeHtml(produk.kategori || '') : ''}" />
       </div>
     </div>
 
     <div class="form-group">
       <label class="form-label" for="inp-nama">Nama Produk *</label>
-      <input id="inp-nama" class="input" type="text" required placeholder="Kurma Ajwa 500g" value="${isEdit ? produk.nama : ''}" />
+      <input id="inp-nama" class="input" type="text" required placeholder="Kurma Ajwa 500g" value="${isEdit ? escapeHtml(produk.nama) : ''}" />
     </div>
 
     <div class="form-grid">
       <div class="form-group">
         <label class="form-label" for="inp-gramasi">Gramasi / Kemasan</label>
-        <input id="inp-gramasi" class="input" type="text" placeholder="500g / 1 Toples" value="${isEdit ? produk.gramasi || '' : ''}" />
+        <input id="inp-gramasi" class="input" type="text" placeholder="500g / 1 Toples" value="${isEdit ? escapeHtml(produk.gramasi || '') : ''}" />
       </div>
       <div class="form-group">
         <label class="form-label" for="inp-hpp">HPP (Rp) *</label>
@@ -291,7 +291,7 @@ function openProdukModal(produk = null, onSaved = () => {}) {
 
     <div style="margin: 8px 0 12px; padding: 12px; border-radius: var(--radius-md); background: var(--bg-surface-alt); border: 1px solid var(--border-color);">
       <div style="font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 8px;">
-        Harga Jual Periode: ${getPeriodeLabel(periodeId)}
+        Harga Jual Periode: ${escapeHtml(getPeriodeLabel(periodeId))}
       </div>
       <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
         <div class="form-group" style="margin-bottom: 0;">
@@ -315,7 +315,7 @@ function openProdukModal(produk = null, onSaved = () => {}) {
       <div id="foto-preview" style="margin-top: 8px;">
         ${
           currentFotoUrl
-            ? `<img src="${currentFotoUrl}" alt="Preview foto produk" style="width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color);" />`
+            ? `<img src="${escapeHtml(currentFotoUrl)}" alt="Preview foto produk" style="width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color);" />`
             : `<span style="font-size: 12px; color: var(--text-muted);">Belum ada foto diunggah.</span>`
         }
       </div>
@@ -347,7 +347,7 @@ function openProdukModal(produk = null, onSaved = () => {}) {
     try {
       currentFotoUrl = await uploadMedia(file, 'produk');
       formEl.querySelector('#foto-preview').innerHTML = `
-        <img src="${currentFotoUrl}" alt="Preview foto produk" style="width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color);" />
+        <img src="${escapeHtml(currentFotoUrl)}" alt="Preview foto produk" style="width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color);" />
       `;
     } catch (err) {
       toast(err.message || 'Gagal membaca foto.', 'error');
@@ -451,7 +451,7 @@ export async function render(container) {
 
   container.innerHTML = `
     <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-alt) 100%); box-shadow: 0 4px 18px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.45); backdrop-filter: blur(8px);">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
         <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--accent-soft), rgba(245,158,11,0.28)); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
         </div>
@@ -462,7 +462,7 @@ export async function render(container) {
         </div>
       </div>
 
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-alt) 100%); box-shadow: 0 4px 18px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.45); backdrop-filter: blur(8px);">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
         <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--success-soft), rgba(16,185,129,0.28)); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
         </div>
@@ -473,7 +473,7 @@ export async function render(container) {
         </div>
       </div>
 
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-alt) 100%); box-shadow: 0 4px 18px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.45); backdrop-filter: blur(8px);">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
         <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--info-soft), rgba(56,189,248,0.28)); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
         </div>
@@ -484,7 +484,7 @@ export async function render(container) {
         </div>
       </div>
 
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px; background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-surface-alt) 100%); box-shadow: 0 4px 18px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.45); backdrop-filter: blur(8px);">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
         <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--warning-soft), rgba(245,158,11,0.28)); color: var(--warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
         </div>
@@ -496,12 +496,12 @@ export async function render(container) {
       </div>
     </div>
 
-    <div class="card" style="padding: 16px; box-shadow: 0 6px 24px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.4);">
+    <div class="card" style="padding: 16px;">
       <div class="toolbar no-print" style="flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color); margin-bottom: 14px;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
           <div style="position: relative; flex: 1; min-width: 240px; max-width: 380px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="kat-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau kategori..." value="${searchQuery}" style="padding-left: 34px; font-size: 13px;" />
+            <input id="kat-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau kategori..." value="${escapeHtml(searchQuery)}" style="padding-left: 34px; font-size: 13px;" />
           </div>
           <div class="toolbar-group">
             <div style="display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-surface-alt);">
@@ -527,7 +527,7 @@ export async function render(container) {
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <select id="kat-filter-kategori" class="select-compact" style="font-size: 12px;">
             <option value="semua">Semua Kategori</option>
-            ${categories.map((c) => `<option value="${c}" ${selectedKategori === c ? 'selected' : ''}>${c}</option>`).join('')}
+            ${categories.map((c) => `<option value="${escapeHtml(c)}" ${selectedKategori === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
           </select>
           <select id="kat-filter-status" class="select-compact" style="font-size: 12px;">
             <option value="aktif" ${selectedStatus === 'aktif' ? 'selected' : ''}>Status: Aktif</option>
@@ -642,20 +642,21 @@ export async function render(container) {
                   const siapJual = stokMap.get(p.id) ?? 0;
                   const stokBadge = siapJual <= 0 ? 'badge-danger' : siapJual <= 10 ? 'badge-warning' : 'badge-success';
                   return `
-                    <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px;">
-                      <div style="position: relative; aspect-ratio: 4/3; border-radius: var(--radius-md); overflow: hidden; background: var(--accent-soft); display: flex; align-items: center; justify-content: center;">
+                    <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px; background: linear-gradient(145deg, var(--bg-surface) 0%, var(--bg-surface-alt) 100%); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid var(--border-color); box-shadow: 0 6px 20px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,0.45); transition: transform 180ms ease, box-shadow 180ms ease;">
+                      <div style="position: relative; aspect-ratio: 4/3; border-radius: var(--radius-md); overflow: hidden; background: linear-gradient(135deg, var(--accent-soft), rgba(245,158,11,0.22)); display: flex; align-items: center; justify-content: center; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
                         ${
                           p.foto_url
-                            ? `<img src="${p.foto_url}" alt="${p.nama}" style="width: 100%; height: 100%; object-fit: cover;" />`
-                            : `<span style="font-size: 24px; font-weight: 800; color: var(--accent-text);">${(p.nama || 'JB').slice(0, 2).toUpperCase()}</span>`
+                            ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nama)}" style="width: 100%; height: 100%; object-fit: cover;" />`
+                            : `<span style="font-size: 24px; font-weight: 800; color: var(--accent-text);">${escapeHtml((p.nama || 'JB').slice(0, 2).toUpperCase())}</span>`
                         }
-                        <span class="badge ${stokBadge}" style="position: absolute; top: 8px; right: 8px; font-size: 11px;">${siapJual} pcs</span>
+                        <span class="badge ${stokBadge}" style="position: absolute; top: 8px; right: 8px; font-size: 11px; backdrop-filter: blur(6px);">${siapJual} pcs</span>
                       </div>
                       <div>
-                        <div style="font-size: 11px; color: var(--text-muted);">${p.sku} · ${p.kategori || '-'}</div>
-                        <div style="font-weight: 700; font-size: 13.5px; margin-top: 2px;">${p.nama}</div>
+                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.sku)} · ${escapeHtml(p.kategori || '-')}</div>
+                        <div style="font-weight: 700; font-size: 13.5px; margin-top: 2px;">${escapeHtml(p.nama)}</div>
                         <div style="font-size: 12px; color: var(--text-secondary); margin-top: 6px; display: flex; flex-direction: column; gap: 2px;">
                           <div style="display: flex; justify-content: space-between;"><span>Ecer:</span><strong>${formatRupiah(hp.harga_ecer)}</strong></div>
+                          <div style="display: flex; justify-content: space-between;"><span>Semi-Grosir:</span><strong>${formatRupiah(hp.harga_semi_grosir)}</strong></div>
                           <div style="display: flex; justify-content: space-between;"><span>Reseller:</span><strong style="color: var(--accent-text);">${formatRupiah(hp.harga_reseller)}</strong></div>
                         </div>
                       </div>
