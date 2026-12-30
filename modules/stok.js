@@ -351,19 +351,26 @@ export async function render(container) {
       </div>
     </div>
 
-    <div class="card" style="padding: 16px;">
-      <div class="toolbar no-print" style="flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color); margin-bottom: 14px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
-          <div style="position: relative; flex: 1; min-width: 240px; max-width: 380px;">
-            <input id="stok-search" class="input" type="search" placeholder="Cari SKU, produk, atau catatan..." value="${escapeHtml(searchQuery)}" style="font-size: 13px;" />
-          </div>
-          <div class="toolbar-group">
-            <button id="btn-stok-restock" class="btn btn-sm" type="button">Hitung Restock</button>
-            <button id="btn-stok-print" class="btn btn-sm" type="button">Cetak Stok</button>
-            <button id="btn-stok-add" class="btn btn-primary btn-sm" type="button">+ Catat Mutasi</button>
+    <!-- KARTU 1: POSISI STOK GUDANG & READY -->
+    <div class="card" style="padding: 18px 20px;">
+      <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
+        <div>
+          <h3 class="card-title" style="font-size: 15px;">Posisi Stok Gudang &amp; Ready</h3>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+            Periode aktif: <strong>${escapeHtml(getPeriodeLabel(periodeId))}</strong> · Menampilkan <strong>${filteredPosisi.length}</strong> SKU
           </div>
         </div>
+        <div class="toolbar-group no-print">
+          <button id="btn-stok-restock" class="btn btn-sm" type="button">Hitung Restock</button>
+          <button id="btn-stok-print" class="btn btn-sm" type="button">Cetak Stok</button>
+          <button id="btn-stok-add" class="btn btn-primary btn-sm" type="button">+ Catat Mutasi</button>
+        </div>
+      </div>
 
+      <div class="toolbar no-print" style="padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg-surface-alt); border: 1px solid var(--border-color); margin-bottom: 14px;">
+        <div style="position: relative; flex: 1; min-width: 220px; max-width: 380px;">
+          <input id="stok-search" class="input" type="search" placeholder="Cari SKU, produk, atau catatan..." value="${escapeHtml(searchQuery)}" style="font-size: 12.5px; padding: 6px 10px;" />
+        </div>
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <select id="stok-filter-kondisi" class="select-compact" style="font-size: 12px;">
             <option value="semua" ${filterKondisi === 'semua' ? 'selected' : ''}>Semua Kondisi</option>
@@ -372,16 +379,12 @@ export async function render(container) {
             <option value="menipis" ${filterKondisi === 'menipis' ? 'selected' : ''}>Menipis (1–10)</option>
             <option value="habis" ${filterKondisi === 'habis' ? 'selected' : ''}>Habis (&le;0)</option>
           </select>
-          <span style="margin-left: auto; font-size: 12px; color: var(--text-muted);">
-            Periode: <strong>${escapeHtml(getPeriodeLabel(periodeId))}</strong>
-          </span>
         </div>
       </div>
 
-      <h3 style="margin: 0 0 10px; font-size: 14px; font-weight: 700;">Posisi Stok Gudang &amp; Ready</h3>
-      <div class="table-wrap" style="margin-bottom: 22px;">
-        <table class="table" style="font-size: 12.5px;">
-          <thead>
+      <div class="table-wrap" style="max-height: 430px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+        <table class="table" style="font-size: 12.5px; margin: 0;">
+          <thead style="position: sticky; top: 0; background: var(--bg-surface-solid); z-index: 2;">
             <tr>
               <th>Produk</th>
               <th>SKU</th>
@@ -408,7 +411,7 @@ export async function render(container) {
                             <strong>${escapeHtml(r.nama)}</strong>
                             <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(r.kategori || '-')} · ${escapeHtml(r.gramasi || '-')}</div>
                           </td>
-                          <td><code>${escapeHtml(r.sku)}</code></td>
+                          <td><code style="font-size: 11.5px; color: var(--text-secondary);">${escapeHtml(r.sku)}</code></td>
                           <td class="num">${r.siap_jual}</td>
                           <td class="num">${r.dititip}</td>
                           <td class="num">${r.stok_terpesan > 0 ? `<span class="badge badge-info">${r.stok_terpesan}</span>` : '-'}</td>
@@ -425,9 +428,17 @@ export async function render(container) {
           </tbody>
         </table>
       </div>
+    </div>
 
-      <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px;">
-        <h3 style="margin: 0; font-size: 14px; font-weight: 700;">Riwayat Mutasi (Append-Only Ledger)</h3>
+    <!-- KARTU 2: RIWAYAT MUTASI (APPEND-ONLY LEDGER) -->
+    <div class="card" style="padding: 18px 20px;">
+      <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px;">
+        <div>
+          <h3 class="card-title" style="font-size: 15px;">Riwayat Mutasi (Append-Only Ledger)</h3>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+            Menampilkan <strong>${riwayat.length}</strong> catatan mutasi periode ini
+          </div>
+        </div>
         <div class="no-print" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <select id="stok-filter-jenis" class="select-compact" style="font-size: 12px;">
             <option value="semua">Semua Jenis Mutasi</option>
@@ -441,9 +452,9 @@ export async function render(container) {
         </div>
       </div>
 
-      <div class="table-wrap">
-        <table class="table" style="font-size: 12.5px;">
-          <thead>
+      <div class="table-wrap" style="border: 1px solid var(--border-color); border-radius: var(--radius-md);">
+        <table class="table" style="font-size: 12.5px; margin: 0;">
+          <thead style="background: var(--bg-surface-alt);">
             <tr>
               <th>Tanggal</th>
               <th>Produk</th>
@@ -462,7 +473,7 @@ export async function render(container) {
                       const meta = MUTASI_LABEL[m.jenis_mutasi] || { label: m.jenis_mutasi, badge: 'badge-neutral', sign: '' };
                       return `
                         <tr>
-                          <td style="white-space: nowrap;">${escapeHtml(formatTanggal(m.created_at))}</td>
+                          <td style="white-space: nowrap; color: var(--text-secondary);">${escapeHtml(formatTanggal(m.created_at))}</td>
                           <td>
                             <strong>${escapeHtml(p?.nama || m.produk_id)}</strong>
                             <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p?.sku || '')}</div>
