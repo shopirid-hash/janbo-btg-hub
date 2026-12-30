@@ -82,22 +82,25 @@ function openTambahOrderModal(onSaved = () => {}, existingRekapId = null) {
     <div class="form-grid">
       <div class="form-group">
         <label class="form-label" for="ro-reseller">Mitra / Pelanggan *</label>
-        <select id="ro-reseller" class="select" ${existingRekap ? 'disabled' : ''}>
+        <input id="ro-reseller" class="input" list="ro-reseller-list" ${existingRekap ? 'disabled' : ''} placeholder="Pilih atau ketik nama pelanggan baru..." value="${
+          existingRekap
+            ? (() => {
+                const er = resellers.find((r) => r.id === existingRekap.reseller_id);
+                return er ? escapeHtml(`${er.kode_reseller} — ${er.nama}`) : '';
+              })()
+            : 'WALK-IN — Walk-In / Pelanggan Umum'
+        }" />
+        <datalist id="ro-reseller-list">
           ${resellers
             .map(
               (r) =>
-                `<option value="${r.id}" ${
-                  existingRekap
-                    ? r.id === existingRekap.reseller_id
-                      ? 'selected'
-                      : ''
-                    : r.kode_reseller === 'WALK-IN'
-                      ? ''
-                      : ''
-                }>${escapeHtml(r.kode_reseller)} — ${escapeHtml(r.nama)} (${r.zona === 'luar_kota' ? 'Luar Kota' : 'Dalam Kota'})</option>`
+                `<option value="${escapeHtml(`${r.kode_reseller} — ${r.nama}`)}">${r.zona === 'luar_kota' ? 'Luar Kota' : 'Dalam Kota'}</option>`
             )
             .join('')}
-        </select>
+        </datalist>
+        <div style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">
+          Pilih dari daftar atau <strong>ketik manual nama baru</strong> (otomatis dibuatkan data pelanggan).
+        </div>
       </div>
       <div class="form-group">
         <label class="form-label" for="ro-catatan">Catatan Pesanan</label>
@@ -173,8 +176,39 @@ function openTambahOrderModal(onSaved = () => {}, existingRekapId = null) {
 
   footerEl.querySelector('#btn-ro-cancel').addEventListener('click', closeModal);
   footerEl.querySelector('#btn-ro-save').addEventListener('click', () => {
-    const reseller_id = existingRekap ? existingRekap.reseller_id : bodyEl.querySelector('#ro-reseller').value;
+    const rawReseller = bodyEl.querySelector('#ro-reseller').value.trim();
     const catatan = bodyEl.querySelector('#ro-catatan').value.trim();
+
+    let reseller_id = existingRekap ? existingRekap.reseller_id : '';
+    if (!existingRekap) {
+      if (!rawReseller) {
+        toast('Pilih atau ketik nama mitra / pelanggan terlebih dahulu.', 'warning');
+        return;
+      }
+      const matched = resellers.find(
+        (r) =>
+          `${r.kode_reseller} — ${r.nama}`.toLowerCase() === rawReseller.toLowerCase() ||
+          r.nama.toLowerCase() === rawReseller.toLowerCase() ||
+          r.kode_reseller.toLowerCase() === rawReseller.toLowerCase()
+      );
+      if (matched) {
+        reseller_id = matched.id;
+      } else {
+        // Buat data pelanggan baru otomatis dari input manual
+        const newId = uid('res');
+        const newKode = `PLG-${Math.floor(100 + Math.random() * 900)}`;
+        db.reseller.push({
+          id: newId,
+          kode_reseller: newKode,
+          nama: rawReseller,
+          kontak: '-',
+          alamat: '-',
+          zona: 'dalam_kota',
+          is_dropship: false
+        });
+        reseller_id = newId;
+      }
+    }
 
     const items = Array.from(rowsWrap.children)
       .map((row) => ({
@@ -184,10 +218,6 @@ function openTambahOrderModal(onSaved = () => {}, existingRekapId = null) {
       }))
       .filter((it) => it.produk_id && it.qty > 0);
 
-    if (!reseller_id) {
-      toast('Pilih mitra / pelanggan terlebih dahulu.', 'warning');
-      return;
-    }
     if (!items.length) {
       toast('Tambahkan minimal 1 varian dengan jumlah > 0.', 'warning');
       return;
