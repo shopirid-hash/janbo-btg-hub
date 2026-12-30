@@ -62,7 +62,7 @@ function openRestockModal(posisi, periodeId) {
         <input id="rst-target" class="input" type="number" min="0" value="${targetStokAman}" />
       </div>
       <div style="flex: 1.4; min-width: 240px; font-size: 12px; color: var(--text-muted); padding-top: 18px;">
-        Rumus: <strong>(Target + PO Terbuka) &minus; Siap Jual</strong><br/>
+        Rumus: <strong>Target &minus; Stok Ready</strong> <span style="opacity:0.85;">(Ready = Gudang &minus; PO Terbuka)</span><br/>
         SOP Tutup Gudang: <strong>${escapeHtml(cfg.target_tutup || 'H-10')} (Pay-As-Sold)</strong>
       </div>
     </div>
