@@ -234,43 +234,85 @@ export async function render(container, ctx = {}) {
     (acc, n) => acc + Math.max(0, (Number(n.total_tagihan) || 0) - (Number(n.total_dibayar) || 0)),
     0
   );
+  const totalTerbayarNota = Math.max(0, totalOmzetNota - totalPiutangNota);
 
   container.innerHTML = `
-    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
-      <div class="kpi-card">
-        <div class="kpi-label">PO / Rekap Terbuka</div>
-        <div class="kpi-value">${rekapTerbuka.length}</div>
-        <div class="kpi-sub">${totalOpenQty} pcs menunggu nota</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Nota Terbit</div>
-        <div class="kpi-value">${notaList.length}</div>
-        <div class="kpi-sub">Periode aktif</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Total Tagihan Nota</div>
-        <div class="kpi-value">${formatRupiah(totalOmzetNota)}</div>
-        <div class="kpi-sub">Sisa piutang: ${formatRupiah(totalPiutangNota)}</div>
-      </div>
-    </div>
-
-    <div class="no-print" style="display:flex; gap:8px; flex-wrap:wrap; margin: 16px 0 14px;">
-      <button type="button" class="btn btn-sm ${activeTab === 'po' ? 'btn-primary' : ''}" data-ro-tab="po">Input PO / Rekap Order</button>
-      <button type="button" class="btn btn-sm ${activeTab === 'konversi' ? 'btn-primary' : ''}" data-ro-tab="konversi">Proses Nota (${rekapTerbuka.length})</button>
-      <button type="button" class="btn btn-sm ${activeTab === 'nota' ? 'btn-primary' : ''}" data-ro-tab="nota">Daftar Nota (${notaList.length})</button>
-    </div>
-
-    <!-- TAB 1: INPUT PO & PARSER WA -->
-    <section class="card" style="display:${activeTab === 'po' ? 'block' : 'none'};">
-      <div class="card-header">
+    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg>
+        </div>
         <div>
-          <h3 class="card-title">Input Pesanan / Cicilan PO (Reseller &amp; Walk-In)</h3>
-          <div style="font-size:12px;color:var(--text-muted);">Gunakan parser cepat WA atau input baris multi-varian secara langsung.</div>
+          <div class="kpi-label">PO / Rekap Terbuka</div>
+          <div class="kpi-value">${rekapTerbuka.length}</div>
+          <div class="kpi-sub">${totalOpenQty} pcs menunggu nota</div>
         </div>
       </div>
 
-      <div class="form-grid">
-        <div class="form-group">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--info-soft); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Nota Terbit</div>
+          <div class="kpi-value">${notaList.length}</div>
+          <div class="kpi-sub">Terbayar: ${formatRupiah(totalTerbayarNota)}</div>
+        </div>
+      </div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--success-soft); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Total Tagihan Nota</div>
+          <div class="kpi-value">${formatRupiah(totalOmzetNota)}</div>
+          <div class="kpi-sub">Periode aktif</div>
+        </div>
+      </div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--warning-soft); color: var(--warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Sisa Piutang</div>
+          <div class="kpi-value">${formatRupiah(totalPiutangNota)}</div>
+          <div class="kpi-sub">Menunggu pelunasan</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="no-print" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin: 18px 0 14px;">
+      <div style="display:inline-flex; padding:4px; border-radius:12px; background:var(--bg-surface-alt); border:1px solid var(--border-color); gap:4px; flex-wrap:wrap;">
+        <button type="button" class="btn btn-sm ${activeTab === 'po' ? 'btn-primary' : ''}" data-ro-tab="po" style="border:none; box-shadow:none;">
+          Input PO / Rekap Order <span class="badge badge-neutral" style="margin-left:4px; font-size:10.5px;">${totalOpenQty} pcs</span>
+        </button>
+        <button type="button" class="btn btn-sm ${activeTab === 'konversi' ? 'btn-primary' : ''}" data-ro-tab="konversi" style="border:none; box-shadow:none;">
+          Proses Nota <span class="badge badge-neutral" style="margin-left:4px; font-size:10.5px;">${rekapTerbuka.length}</span>
+        </button>
+        <button type="button" class="btn btn-sm ${activeTab === 'nota' ? 'btn-primary' : ''}" data-ro-tab="nota" style="border:none; box-shadow:none;">
+          Daftar Nota <span class="badge badge-neutral" style="margin-left:4px; font-size:10.5px;">${notaList.length}</span>
+        </button>
+      </div>
+      <div class="toolbar-group">
+        ${existingRekap ? `<button type="button" class="btn btn-sm" id="btn-ro-new-po">+ PO Baru</button>` : ''}
+        <button type="button" class="btn btn-sm" onclick="window.print()">Cetak Rekap</button>
+      </div>
+    </div>
+
+    <!-- TAB 1: INPUT PO & PARSER WA -->
+    <section class="card" style="padding:20px; border-radius:16px; border:1px solid var(--border-color); box-shadow:var(--shadow-sm); display:${activeTab === 'po' ? 'block' : 'none'};">
+      <div class="card-header">
+        <div>
+          <h3 class="card-title" style="font-size:15.5px; margin:0;">Input Pesanan / Cicilan PO (Reseller &amp; Walk-In)</h3>
+          <div style="font-size:12px;color:var(--text-muted); margin-top:3px;">Gunakan parser cepat WA atau input baris multi-varian secara langsung.</div>
+        </div>
+        ${existingRekap ? `<span class="badge badge-info">PO Terbuka Aktif</span>` : `<span class="badge badge-neutral">PO Baru</span>`}
+      </div>
+
+      <div class="form-grid" style="padding:12px; border-radius:12px; background:var(--bg-surface-alt); border:1px solid var(--border-color); margin-bottom:14px;">
+        <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="ro-reseller">Mitra / Pelanggan *</label>
           <input id="ro-reseller" class="input" list="ro-reseller-list" ${existingRekap ? 'disabled' : ''} placeholder="Pilih mitra atau ketik nama pelanggan baru..." value="${
             existingRekap
@@ -287,7 +329,7 @@ export async function render(container, ctx = {}) {
           </datalist>
         </div>
 
-        <div class="form-group">
+        <div class="form-group" style="margin-bottom:0;">
           <label class="form-label" for="ro-zona">Zona Pengiriman (Jika Pelanggan Baru)</label>
           <select id="ro-zona" class="select" ${existingRekap ? 'disabled' : ''}>
             <option value="dalam_kota">Dalam Kota (Batang)</option>
@@ -305,8 +347,8 @@ export async function render(container, ctx = {}) {
         </div>
       </div>
 
-      <div class="table-wrap" style="margin-bottom:14px;">
-        <table class="table">
+      <div class="table-wrap" style="margin-bottom:14px; border:1px solid var(--border-color); border-radius:12px; overflow:hidden;">
+        <table class="table" style="font-size:12.5px; margin:0;">
           <thead>
             <tr>
               <th>Produk</th>
@@ -350,18 +392,17 @@ export async function render(container, ctx = {}) {
           ${existingRekap ? `Menambahkan cicilan ke PO terbuka: <strong>${escapeHtml(getResellerById(existingRekap.reseller_id)?.nama || existingRekap.id)}</strong>` : 'Membuat PO / Rekap Order baru'}
         </div>
         <div style="display:flex; gap:8px;">
-          ${existingRekap ? `<button type="button" class="btn btn-sm" id="btn-ro-new-po">PO Baru</button>` : ''}
           <button type="button" class="btn btn-primary btn-sm" id="btn-ro-save">Simpan Pesanan</button>
         </div>
       </div>
     </section>
 
     <!-- TAB 2: PROSES NOTA & LIVE PREVIEW -->
-    <section class="card" style="display:${activeTab === 'konversi' ? 'block' : 'none'};">
+    <section class="card" style="padding:20px; border-radius:16px; border:1px solid var(--border-color); box-shadow:var(--shadow-sm); display:${activeTab === 'konversi' ? 'block' : 'none'};">
       <div class="card-header">
         <div>
-          <h3 class="card-title">Proses Nota Resmi (Konversi Parsial PO)</h3>
-          <div style="font-size:12px;color:var(--text-muted);">Centang item yang siap dikirim/ditagih lalu terbitkan nota dengan snapshot harga.</div>
+          <h3 class="card-title" style="font-size:15.5px; margin:0;">Proses Nota Resmi (Konversi Parsial PO)</h3>
+          <div style="font-size:12px;color:var(--text-muted); margin-top:3px;">Centang item yang siap dikirim/ditagih lalu terbitkan nota dengan snapshot harga.</div>
         </div>
         <select id="kv-select-ro" class="select-compact">
           ${
@@ -377,16 +418,16 @@ export async function render(container, ctx = {}) {
         </select>
       </div>
 
-      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+      <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding:10px 12px; border-radius:12px; background:var(--bg-surface-alt); border:1px solid var(--border-color); margin-bottom: 14px;">
         <button type="button" class="btn btn-sm" id="btn-kv-select-all">Pilih Semua</button>
         <button type="button" class="btn btn-sm" id="btn-kv-unselect-all">Batal Pilih</button>
         <div id="kv-live-summary" style="font-size: 12.5px; color: var(--text-secondary); margin-left: 8px;"></div>
         <button type="button" class="btn btn-primary btn-sm" id="btn-kv-submit" style="margin-left: auto;">Terbitkan Nota Resmi</button>
       </div>
 
-      <div style="display:grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr); gap:14px; align-items:start;">
-        <div class="table-wrap">
-          <table class="table">
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap:14px; align-items:start;">
+        <div class="table-wrap" style="border:1px solid var(--border-color); border-radius:12px; overflow:hidden; grid-column: span 1;">
+          <table class="table" style="font-size:12.5px; margin:0;">
             <thead>
               <tr>
                 <th style="width:42px;">Pilih</th>
@@ -434,7 +475,7 @@ export async function render(container, ctx = {}) {
           </table>
         </div>
 
-        <aside id="kv-live-preview" class="card" style="padding:14px; background:var(--bg-surface-alt);">
+        <aside id="kv-live-preview" class="card" style="padding:16px; border-radius:14px; background:var(--bg-surface-alt); border:1px solid var(--border-color);">
           <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); font-weight:700;">Live Preview Nota</div>
           <div style="font-weight:800; font-size:14px; margin-top:4px;">${escapeHtml(getResellerById(existingRekap?.reseller_id)?.nama || 'Belum ada PO')}</div>
           <div id="kv-preview-lines" style="margin-top:10px; font-size:12.5px; color:var(--text-secondary);">Pilih item di sebelah kiri.</div>
@@ -443,17 +484,17 @@ export async function render(container, ctx = {}) {
     </section>
 
     <!-- TAB 3: DAFTAR NOTA -->
-    <section class="card" style="display:${activeTab === 'nota' ? 'block' : 'none'};">
+    <section class="card" style="padding:20px; border-radius:16px; border:1px solid var(--border-color); box-shadow:var(--shadow-sm); display:${activeTab === 'nota' ? 'block' : 'none'};">
       <div class="card-header">
         <div>
-          <h3 class="card-title">Daftar Nota Resmi</h3>
-          <div style="font-size:12px;color:var(--text-muted);">Riwayat nota terbit pada periode aktif.</div>
+          <h3 class="card-title" style="font-size:15.5px; margin:0;">Daftar Nota Resmi</h3>
+          <div style="font-size:12px;color:var(--text-muted); margin-top:3px;">Riwayat nota terbit pada periode aktif.</div>
         </div>
-        <input id="ro-search-nota" class="input" type="search" style="max-width:240px;" placeholder="Cari nomor nota / mitra..." value="${escapeHtml(searchNota)}" />
+        <input id="ro-search-nota" class="input" type="search" style="max-width:260px;" placeholder="Cari nomor nota / mitra..." value="${escapeHtml(searchNota)}" />
       </div>
 
-      <div class="table-wrap">
-        <table class="table">
+      <div class="table-wrap" style="border:1px solid var(--border-color); border-radius:12px; overflow:hidden;">
+        <table class="table" style="font-size:12.5px; margin:0;">
           <thead>
             <tr>
               <th>Nomor Nota</th>
@@ -472,6 +513,7 @@ export async function render(container, ctx = {}) {
                 : notaList
                     .map((n) => {
                       const res = getResellerById(n.reseller_id);
+                      const sisa = Math.max(0, (Number(n.total_tagihan) || 0) - (Number(n.total_dibayar) || 0));
                       const badge =
                         n.status_bayar === 'lunas'
                           ? 'badge-success'
@@ -511,7 +553,14 @@ export async function render(container, ctx = {}) {
     </section>
   `;
 
-  // Switch Tab
+  // Switch Tab (pill switcher)
+  container.querySelectorAll('[data-ro-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeTab = btn.dataset.roTab;
+      render(container, ctx);
+    });
+  });
+
   // Event Proses Nota + Live Summary & Preview
   function updateKvSummary() {
     const summaryEl = container.querySelector('#kv-live-summary');
