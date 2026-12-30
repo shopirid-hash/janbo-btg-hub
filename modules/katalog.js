@@ -409,7 +409,7 @@ export async function render(container) {
   const periodeId = getActivePeriodeId();
   const categories = getAllCategories();
   const posisiStok = getPosisiStok(periodeId);
-  const stokMap = new Map(posisiStok.map((s) => [s.produk_id, s.siap_jual]));
+  const stokMap = new Map(posisiStok.map((s) => [s.produk_id, s]));
 
   const totalSku = db.produk.length;
   const totalAktif = db.produk.filter((p) => p.aktif !== false).length;
@@ -439,8 +439,8 @@ export async function render(container) {
   filtered = [...filtered].sort((a, b) => {
     const hpA = getHargaSafe(a.id, periodeId).harga_reseller || 0;
     const hpB = getHargaSafe(b.id, periodeId).harga_reseller || 0;
-    const stA = stokMap.get(a.id) ?? 0;
-    const stB = stokMap.get(b.id) ?? 0;
+    const stA = stokMap.get(a.id)?.stok_ready ?? 0;
+    const stB = stokMap.get(b.id)?.stok_ready ?? 0;
     if (sortBy === 'harga_asc') return hpA - hpB;
     if (sortBy === 'harga_desc') return hpB - hpA;
     if (sortBy === 'stok_desc') return stB - stA;
@@ -559,10 +559,11 @@ export async function render(container) {
                     .map((p) => {
                       const hp = getHargaSafe(p.id, periodeId);
                       const isAktif = p.aktif !== false;
-                      const siapJual = stokMap.get(p.id) ?? 0;
+                      const st = stokMap.get(p.id) || { stok_ready: 0, siap_jual: 0, stok_terpesan: 0 };
+                      const stokReady = st.stok_ready;
                       const marginRp = (Number(hp.harga_reseller) || 0) - (Number(p.hpp) || 0);
                       const marginPct = hp.harga_reseller > 0 ? Math.round((marginRp / hp.harga_reseller) * 100) : 0;
-                      const stokBadge = siapJual <= 0 ? 'badge-danger' : siapJual <= 10 ? 'badge-warning' : 'badge-success';
+                      const stokBadge = stokReady < 0 ? 'badge-danger' : stokReady === 0 ? 'badge-danger' : stokReady <= 10 ? 'badge-warning' : 'badge-success';
                       return `
                         <tr>
                           <td>
@@ -580,7 +581,7 @@ export async function render(container) {
                           </td>
                           <td><code>${escapeHtml(p.sku)}</code></td>
                           <td><span class="badge badge-neutral">${escapeHtml(p.kategori || '-')}</span></td>
-                          <td class="num"><span class="badge ${stokBadge}">${siapJual} pcs</span></td>
+                          <td class="num" title="Gudang: ${st.siap_jual} | PO: ${st.stok_terpesan}"><span class="badge ${stokBadge}">${stokReady} pcs</span></td>
                           <td class="num">${formatRupiah(p.hpp)}</td>
                           <td class="num">${formatRupiah(hp.harga_ecer)}</td>
                           <td class="num">${formatRupiah(hp.harga_semi_grosir)}</td>
@@ -606,13 +607,13 @@ export async function render(container) {
       <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 14px;">
         ${
           filtered.length === 0
-            ? `<div style="grid-column: 1 / -1; text-align: center; padding: 28px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</div>`
-            : filtered
+                : filtered
                 .map((p) => {
                   const hp = getHargaSafe(p.id, periodeId);
                   const isAktif = p.aktif !== false;
-                  const siapJual = stokMap.get(p.id) ?? 0;
-                  const stokBadge = siapJual <= 0 ? 'badge-danger' : siapJual <= 10 ? 'badge-warning' : 'badge-success';
+                  const st = stokMap.get(p.id) || { stok_ready: 0, siap_jual: 0, stok_terpesan: 0 };
+                  const stokReady = st.stok_ready;
+                  const stokBadge = stokReady <= 0 ? 'badge-danger' : stokReady <= 10 ? 'badge-warning' : 'badge-success';
                   return `
                     <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px;">
                       <div style="position: relative; aspect-ratio: 4/3; border-radius: var(--radius-md); overflow: hidden; background: var(--accent-soft); display: flex; align-items: center; justify-content: center;">
@@ -621,7 +622,7 @@ export async function render(container) {
                             ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nama)}" style="width: 100%; height: 100%; object-fit: cover;" />`
                             : `<span style="font-size: 24px; font-weight: 800; color: var(--accent-text);">${escapeHtml((p.nama || 'JB').slice(0, 2).toUpperCase())}</span>`
                         }
-                        <span class="badge ${stokBadge}" style="position: absolute; top: 8px; right: 8px;">${siapJual} pcs</span>
+                        <span class="badge ${stokBadge}" style="position: absolute; top: 8px; right: 8px;" title="Gudang: ${st.siap_jual} | PO: ${st.stok_terpesan}">${stokReady} pcs</span>
                       </div>
                       <div>
                         <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.sku)} · ${escapeHtml(p.kategori || '-')}</div>
