@@ -48,7 +48,10 @@ function parseQuickOrderWA(rawText) {
     'hte': 'hardtop exclusif dus',
     'nk': 'nastar kombinasi',
     'nj': 'nastar jumbo',
-    'hbc': 'handbag cookies'
+    'hbc': 'handbag cookies',
+    'lk coklat': 'lidah kucing',
+    'lk ori': 'lidah kucing',
+    'full coklat': 'coklat mutiara'
   };
 
   // Pecah berdasarkan baris baru, koma, atau titik koma terlebih dahulu
@@ -227,6 +230,10 @@ export async function render(container, ctx = {}) {
   }, 0);
 
   const totalOmzetNota = notaList.reduce((acc, n) => acc + (Number(n.total_tagihan) || 0), 0);
+  const totalPiutangNota = notaList.reduce(
+    (acc, n) => acc + Math.max(0, (Number(n.total_tagihan) || 0) - (Number(n.total_dibayar) || 0)),
+    0
+  );
 
   container.innerHTML = `
     <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));">
@@ -243,7 +250,7 @@ export async function render(container, ctx = {}) {
       <div class="kpi-card">
         <div class="kpi-label">Total Tagihan Nota</div>
         <div class="kpi-value">${formatRupiah(totalOmzetNota)}</div>
-        <div class="kpi-sub">Snapshot harga &amp; zona</div>
+        <div class="kpi-sub">Sisa piutang: ${formatRupiah(totalPiutangNota)}</div>
       </div>
     </div>
 
@@ -377,48 +384,61 @@ export async function render(container, ctx = {}) {
         <button type="button" class="btn btn-primary btn-sm" id="btn-kv-submit" style="margin-left: auto;">Terbitkan Nota Resmi</button>
       </div>
 
-      <div class="table-wrap">
-        <table class="table">
-          <thead>
-            <tr>
-              <th style="width:42px;">Pilih</th>
-              <th>Produk</th>
-              <th class="num">Qty PO</th>
-              <th class="num">Harga Tier</th>
-              <th>Catatan</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              !existingRekap
-                ? `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada item PO terbuka untuk dikonversi.</td></tr>`
-                : (() => {
-                    const items = (db.rekap_order_item || []).filter((i) => i.rekap_order_id === existingRekap.id);
-                    const totalQty = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
-                    const isResellerTier = totalQty >= 10;
-                    if (!items.length) {
-                      return `<tr><td colspan="5" style="text-align:center;padding:24px;color:var(--text-muted);">PO kosong.</td></tr>`;
-                    }
-                    return items
-                      .map((it) => {
-                        const p = getProdukById(it.produk_id);
-                        const hp = getHargaPeriode(it.produk_id, periodeId);
-                        const harga = isResellerTier ? hp.harga_reseller : hp.harga_ecer;
-                        return `
-                          <tr>
-                            <td><input type="checkbox" class="kv-check" value="${it.id}" checked /></td>
-                            <td><strong>${escapeHtml(p?.nama || it.produk_id)}</strong></td>
-                            <td class="num">${Number(it.qty) || 0} pcs</td>
-                            <td class="num">${formatRupiah(harga)}</td>
-                            <td>${escapeHtml(it.catatan || '-')}</td>
-                          </tr>
-                        `;
-                      })
-                      .join('');
-                  })()
-            }
-          </tbody>
-        </table>
+      <div style="display:grid; grid-template-columns: minmax(0, 1.45fr) minmax(260px, 1fr); gap:14px; align-items:start;">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th style="width:42px;">Pilih</th>
+                <th>Produk</th>
+                <th class="num">Qty PO</th>
+                <th class="num">Harga Tier</th>
+                <th>Catatan</th>
+                <th class="no-print" style="width:74px;">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${
+                !existingRekap
+                  ? `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">Tidak ada item PO terbuka untuk dikonversi.</td></tr>`
+                  : (() => {
+                      const items = (db.rekap_order_item || []).filter((i) => i.rekap_order_id === existingRekap.id);
+                      const totalQty = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
+                      const isResellerTier = totalQty >= 10;
+                      if (!items.length) {
+                        return `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">PO kosong.</td></tr>`;
+                      }
+                      return items
+                        .map((it) => {
+                          const p = getProdukById(it.produk_id);
+                          const hp = getHargaPeriode(it.produk_id, periodeId);
+                          const harga = isResellerTier ? hp.harga_reseller : hp.harga_ecer;
+                          return `
+                            <tr>
+                              <td><input type="checkbox" class="kv-check" value="${it.id}" checked /></td>
+                              <td><strong>${escapeHtml(p?.nama || it.produk_id)}</strong></td>
+                              <td class="num">${Number(it.qty) || 0} pcs</td>
+                              <td class="num">${formatRupiah(harga)}</td>
+                              <td>${escapeHtml(it.catatan || '-')}</td>
+                              <td class="no-print" style="white-space:nowrap;">
+                                <button type="button" class="icon-btn kv-edit-item" data-item-id="${it.id}" title="Edit qty/catatan" style="width:28px;height:28px;">✎</button>
+                                <button type="button" class="icon-btn kv-del-item" data-item-id="${it.id}" title="Hapus item" style="width:28px;height:28px;">&times;</button>
+                              </td>
+                            </tr>
+                          `;
+                        })
+                        .join('');
+                    })()
+              }
+            </tbody>
+          </table>
+        </div>
+
+        <aside id="kv-live-preview" class="card" style="padding:14px; background:var(--bg-surface-alt);">
+          <div style="font-size:11px; text-transform:uppercase; letter-spacing:0.04em; color:var(--text-muted); font-weight:700;">Live Preview Nota</div>
+          <div style="font-weight:800; font-size:14px; margin-top:4px;">${escapeHtml(getResellerById(existingRekap?.reseller_id)?.nama || 'Belum ada PO')}</div>
+          <div id="kv-preview-lines" style="margin-top:10px; font-size:12.5px; color:var(--text-secondary);">Pilih item di sebelah kiri.</div>
+        </aside>
       </div>
     </section>
 
@@ -472,7 +492,12 @@ export async function render(container, ctx = {}) {
                           <td class="num"><strong>${formatRupiah(n.total_tagihan)}</strong></td>
                           <td class="num">${formatRupiah(n.total_dibayar)}</td>
                           <td><span class="badge ${badge}">${label}</span></td>
-                          <td class="no-print" style="text-align: right;">
+                          <td class="no-print" style="text-align: right; white-space:nowrap;">
+                            ${
+                              sisa > 0
+                                ? `<button type="button" class="btn btn-sm btn-primary" data-pay-nota="${n.id}">Bayar</button>`
+                                : `<span class="badge badge-info" style="margin-right:4px;">Siap Kirim</span>`
+                            }
                             <button type="button" class="btn btn-sm" data-print-nota="${n.id}">Cetak Nota</button>
                           </td>
                         </tr>
@@ -487,10 +512,90 @@ export async function render(container, ctx = {}) {
   `;
 
   // Switch Tab
-  container.querySelectorAll('[data-ro-tab]').forEach((btn) => {
+  // Event Proses Nota + Live Summary & Preview
+  function updateKvSummary() {
+    const summaryEl = container.querySelector('#kv-live-summary');
+    const previewLinesEl = container.querySelector('#kv-preview-lines');
+    const checkedIds = Array.from(container.querySelectorAll('.kv-check:checked')).map((c) => c.value);
+    const items = (db.rekap_order_item || []).filter((it) => checkedIds.includes(it.id));
+    const totalQty = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
+    const isResellerTier = totalQty >= 10;
+    const estTotal = items.reduce((a, it) => {
+      const hp = getHargaPeriode(it.produk_id, periodeId);
+      return a + (Number(it.qty) || 0) * (isResellerTier ? hp.harga_reseller : hp.harga_ecer);
+    }, 0);
+    if (summaryEl) {
+      summaryEl.innerHTML = items.length
+        ? `Terpilih: <strong>${totalQty} pcs</strong> &middot; Tier: <strong>${isResellerTier ? 'Reseller' : 'Ecer'}</strong> &middot; Est. Total: <strong>${formatRupiah(estTotal)}</strong>`
+        : 'Belum ada item dipilih.';
+    }
+    if (previewLinesEl) {
+      if (!items.length) {
+        previewLinesEl.innerHTML = 'Tidak ada item dipilih untuk nota.';
+      } else {
+        const res = getResellerById(existingRekap?.reseller_id);
+        const zonaNote =
+          res?.zona === 'luar_kota'
+            ? '<div class="badge badge-warning" style="margin-bottom:8px;">Luar Kota: Wajib Lunas Sebelum Kirim</div>'
+            : '<div class="badge badge-info" style="margin-bottom:8px;">Dalam Kota</div>';
+        const rows = items
+          .map((it) => {
+            const p = getProdukById(it.produk_id);
+            const hp = getHargaPeriode(it.produk_id, periodeId);
+            const h = isResellerTier ? hp.harga_reseller : hp.harga_ecer;
+            return `<div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed var(--border-color);"><span>${escapeHtml(p?.nama || it.produk_id)} &times; ${it.qty}</span><strong>${formatRupiah(it.qty * h)}</strong></div>`;
+          })
+          .join('');
+        previewLinesEl.innerHTML = `${zonaNote}${rows}<div style="display:flex;justify-content:space-between;margin-top:8px;font-weight:800;color:var(--text-primary);"><span>Estimasi Tagihan</span><span>${formatRupiah(estTotal)}</span></div>`;
+      }
+    }
+  }
+
+  container.querySelectorAll('.kv-check').forEach((chk) => {
+    chk.addEventListener('change', updateKvSummary);
+  });
+  updateKvSummary();
+
+  container.querySelectorAll('.kv-edit-item').forEach((btn) => {
     btn.addEventListener('click', () => {
-      activeTab = btn.dataset.roTab;
+      const it = (db.rekap_order_item || []).find((x) => x.id === btn.dataset.itemId);
+      if (!it) return;
+      const nextQty = Number(window.prompt('Ubah Qty (pcs):', String(it.qty || 1)));
+      if (!Number.isFinite(nextQty) || nextQty <= 0) return;
+      it.qty = Math.floor(nextQty);
+      it.catatan = window.prompt('Catatan item:', it.catatan || '') ?? it.catatan;
+      saveDB();
+      toast('Item PO diperbarui.', 'success');
       render(container, ctx);
+    });
+  });
+
+  container.querySelectorAll('.kv-del-item').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      db.rekap_order_item = (db.rekap_order_item || []).filter((x) => x.id !== btn.dataset.itemId);
+      saveDB();
+      toast('Item PO dihapus.', 'info');
+      render(container, ctx);
+    });
+  });
+
+  container.querySelectorAll('[data-pay-nota]').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const nota = (db.nota || []).find((n) => n.id === btn.dataset.payNota);
+      if (!nota) return;
+      const sisa = Math.max(0, (Number(nota.total_tagihan) || 0) - (Number(nota.total_dibayar) || 0));
+      const rawNom = window.prompt(`Sisa tagihan ${nota.nomor_nota}: ${formatRupiah(sisa)}\nMasukkan nominal pembayaran (DP / Lunas):`, String(sisa));
+      const nom = Number(rawNom);
+      if (!Number.isFinite(nom) || nom <= 0) return;
+      const akunId = (db.akun_kas || [])[0]?.id || 'kas-tunai';
+      try {
+        const { terimaPembayaran } = await import('../assets/store.js');
+        await terimaPembayaran({ nota_id: nota.id, akun_id: akunId, nominal: nom, keterangan: `Bayar ${nota.nomor_nota}` });
+        toast(`Pembayaran ${formatRupiah(nom)} tercatat.`, 'success');
+        render(container, ctx);
+      } catch (err) {
+        toast(err.message || 'Gagal mencatat pembayaran.', 'error');
+      }
     });
   });
 
