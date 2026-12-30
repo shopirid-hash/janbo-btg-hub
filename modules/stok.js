@@ -43,6 +43,18 @@ function getPeriodeLabel(periodeId) {
 }
 
 /**
+ * Sanitasi teks user untuk mencegah XSS pada template HTML (Audit Batch 4)
+ */
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getProdukById(id) {
  * Modal catat mutasi stok multi-varian sekaligus
  * @param {Function} onSaved
  * @param {string|null} defaultProdukId - Opsional jika dibuka dari tombol cepat baris tabel
@@ -89,7 +101,7 @@ function openMutasiModal(onSaved = () => {}, defaultProdukId = null) {
         ${produkList
           .map(
             (p) =>
-              `<option value="${p.id}" ${selectedId === p.id ? 'selected' : ''}>${p.sku} — ${p.nama}</option>`
+              `<option value="${p.id}" ${selectedId === p.id ? 'selected' : ''}>${escapeHtml(p.sku)} — ${escapeHtml(p.nama)}</option>`
           )
           .join('')}
       </select>
@@ -114,7 +126,7 @@ function openMutasiModal(onSaved = () => {}, defaultProdukId = null) {
   `;
 
   openModal({
-    title: `Catat Mutasi Stok — ${getPeriodeLabel(periodeId)}`,
+    title: `Catat Mutasi Stok — ${escapeHtml(getPeriodeLabel(periodeId))}`,
     body: formEl,
     footer: footerEl
   });
@@ -187,7 +199,7 @@ export async function render(container) {
   container.innerHTML = `
     <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
       <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--accent-soft), rgba(245,158,11,0.28)); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
         </div>
         <div>
@@ -198,7 +210,7 @@ export async function render(container) {
       </div>
 
       <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--info-soft); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--info-soft), rgba(56,189,248,0.28)); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </div>
         <div>
@@ -209,7 +221,7 @@ export async function render(container) {
       </div>
 
       <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 42px; height: 42px; border-radius: var(--radius-md); background: var(--success-soft); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--success-soft), rgba(16,185,129,0.28)); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><polyline points="20 6 9 17 4 12"/></svg>
         </div>
         <div>
@@ -220,7 +232,7 @@ export async function render(container) {
       </div>
 
       <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 42px; height: 42px; border-radius: var(--radius-md); background: ${stokMenipis > 0 ? 'var(--warning-soft)' : 'var(--success-soft)'}; color: ${stokMenipis > 0 ? 'var(--warning)' : 'var(--success)'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, ${stokMenipis > 0 ? 'var(--warning-soft), rgba(245,158,11,0.28)' : 'var(--success-soft), rgba(16,185,129,0.28)'}); color: ${stokMenipis > 0 ? 'var(--warning)' : 'var(--success)'}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.5);">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
         </div>
         <div>
@@ -236,7 +248,7 @@ export async function render(container) {
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
           <div style="position: relative; flex: 1; min-width: 240px; max-width: 380px;">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="stok-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau catatan..." value="${searchQuery}" style="padding-left: 34px; font-size: 13px;" />
+            <input id="stok-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau catatan..." value="${escapeHtml(searchQuery)}" style="padding-left: 34px; font-size: 13px;" />
           </div>
           <div class="toolbar-group">
             <button id="btn-stok-print" class="btn btn-sm" type="button" style="font-size: 12px; gap: 6px; padding: 7px 12px;">
@@ -269,7 +281,8 @@ export async function render(container) {
                   ${JENIS_MUTASI_BAKU.map((j) => `<option value="${j}" ${filterJenis === j ? 'selected' : ''}>${MUTASI_LABEL[j]?.label || j}</option>`).join('')}
                 </select>
                 <input id="stok-date-from" class="select-compact" type="date" value="${filterDateFrom}" title="Dari tanggal" style="font-size: 12px;" />
-                <input id="stok-date-to" class="select-compact" type="date" value="${filterDateTo}" title="Sampai tanggal" style="font-size: 12px;" />`
+                <input id="stok-date-to" class="select-compact" type="date" value="${filterDateTo}" title="Sampai tanggal" style="font-size: 12px;" />
+                <button id="btn-stok-reset" class="btn btn-sm" type="button" style="font-size: 12px;">Reset</button>`
           }
 
           <span style="margin-left: auto; font-size: 12px; color: var(--text-muted);">
@@ -306,24 +319,18 @@ export async function render(container) {
                         return `
                           <tr>
                             <td style="white-space: nowrap;">
-                              <div style="font-weight: 600; font-size: 13px; color: var(--text-primary);">${r.nama}</div>
-                              <div style="font-size: 11px; color: var(--text-muted);">${r.kategori || '-'} · ${r.gramasi || '-'}</div>
+                              <div style="font-weight: 600; font-size: 13px; color: var(--text-primary);">${escapeHtml(r.nama)}</div>
+                              <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(r.kategori || '-')} · ${escapeHtml(r.gramasi || '-')}</div>
                             </td>
                             <td style="white-space: nowrap;">
-                              <code style="padding: 2px 6px; border-radius: 5px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); font-size: 11px; font-weight: 600;">${r.sku}</code>
+                              <code style="padding: 2px 6px; border-radius: 5px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); font-size: 11px; font-weight: 600;">${escapeHtml(r.sku)}</code>
                             </td>
-                            <td class="num">${r.stok_masuk}</td>
-                            <td class="num">${r.titip_toko}</td>
-                            <td class="num">${r.terjual + r.terjual_toko}</td>
-                            <td class="num" style="color: ${r.cacat + r.retur_supplier > 0 ? 'var(--danger)' : 'inherit'};">${r.cacat + r.retur_supplier}</td>
-                            <td class="num">${r.dititip}</td>
-                            <td class="num"><span class="badge ${badgeClass}" style="font-size: 11px;">${r.siap_jual} pcs</span></td>
-                            <td class="no-print" style="text-align: right; white-space: nowrap;">
-                              <button type="button" class="btn btn-sm" data-quick-mut="${r.produk_id}" style="padding: 5px 9px; font-size: 11.5px; gap: 4px;">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 12px; height: 12px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-                                Mutasi
-                              </button>
+                            <td style="white-space: nowrap;">
+                              <div style="font-weight: 600; font-size: 13px;">${escapeHtml(p?.nama || m.produk_id)}</div>
+                              <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p?.sku || '-')}</div>
                             </td>
+                            <td class="num"><strong>${m.qty}</strong></td>
+                            <td style="color: var(--text-secondary);">${escapeHtml(m.catatan || '-')}</td>
                           </tr>
                         `;
                       })
@@ -416,6 +423,18 @@ export async function render(container) {
   if (dateToEl) {
     dateToEl.addEventListener('change', (e) => {
       filterDateTo = e.target.value;
+      render(container);
+    });
+  }
+
+  const resetBtn = container.querySelector('#btn-stok-reset');
+  if (resetBtn) {
+    resetBtn.addEventListener('click', () => {
+      searchQuery = '';
+      filterJenis = 'semua';
+      filterKondisi = 'semua';
+      filterDateFrom = '';
+      filterDateTo = '';
       render(container);
     });
   }
