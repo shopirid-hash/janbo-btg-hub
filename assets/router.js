@@ -1,382 +1,692 @@
 /* ==========================================================================
    JANBO_BTG — POS & DISTRIBUTION HUB
-   assets/router.js (Peta 10 Route Flat, Loader On-Demand & Event Shell)
+   modules/katalog.js (Master SKU, Harga per Periode, Upload Foto & Share Pricelist)
    ========================================================================== */
 
 import {
-  IS_PREVIEW,
   db,
+  saveDB,
+  uid,
   getActivePeriodeId,
-  setActivePeriodeId,
+  getHargaPeriode,
+  getPosisiStok,
   getPengaturanToko,
-  applyTheme,
-  getSavedTheme,
+  uploadMedia,
+  formatRupiah,
+  openModal,
   closeModal,
-  toast,
-  formatTanggal
-} from './store.js';
+  toast
+} from '../assets/store.js';
 
-// Peta tepat 10 menu flat sesuai urutan blueprint
-const ROUTES = {
-  dashboard: {
-    title: 'Dashboard',
-    subtitle: 'Ringkasan operasional, stok & arus kas',
-    module: '../modules/dashboard.js'
-  },
-  katalog: {
-    title: 'Katalog Produk',
-    subtitle: 'Master SKU, kategori, HPP & harga per periode',
-    module: '../modules/katalog.js'
-  },
-  stok: {
-    title: 'Stok Barang',
-    subtitle: 'Ledger mutasi append-only & posisi stok siap jual',
-    module: '../modules/stok.js'
-  },
-  'rekap-order': {
-    title: 'Rekap Order',
-    subtitle: 'Input order reseller & walk-in, konversi ke nota',
-    module: '../modules/rekap-order.js'
-  },
-  reseller: {
-    title: 'Reseller',
-    subtitle: 'Data mitra reseller, zona & status dropship',
-    module: '../modules/reseller.js'
-  },
-  konsinyasi: {
-    title: 'Konsinyasi',
-    subtitle: 'Mitra toko titipan, surat jalan & opname H-15',
-    module: '../modules/konsinyasi.js'
-  },
-  keuangan: {
-    title: 'Keuangan',
-    subtitle: 'Tagihan nota, pembayaran, buku kas & OPEX',
-    module: '../modules/keuangan.js'
-  },
-  konten: {
-    title: 'Bank Konten',
-    subtitle: 'Generator copywriting, prompt video & media promosi',
-    module: '../modules/konten.js'
-  },
-  arsip: {
-    title: 'Arsip & Cadangan',
-    subtitle: 'Download Excel per periode & input global periode lalu',
-    module: '../modules/arsip.js'
-  },
-  pengaturan: {
-    title: 'Pengaturan',
-    subtitle: 'Identitas toko, logo/banner, periode & akun kas',
-    module: '../modules/pengaturan.js'
+let searchQuery = '';
+let selectedKategori = 'semua';
+let selectedStatus = 'aktif';
+let viewMode = 'table'; // 'table' | 'grid'
+let sortBy = 'nama_asc'; // 'nama_asc' | 'harga_asc' | 'harga_desc' | 'stok_desc'
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getPeriodeLabel(periodeId) {
+  const p = db.periode.find((item) => item.id === periodeId);
+  return p ? p.nama : periodeId;
+}
+
+function getAllCategories() {
+  const set = new Set();
+  for (const p of db.produk || []) {
+    if (p.kategori) set.add(p.kategori);
   }
-};
-
-function getCurrentRoute() {
-  const hash = (window.location.hash || '#dashboard').replace('#', '').trim().toLowerCase();
-  return ROUTES[hash] ? hash : 'dashboard';
+  return Array.from(set).sort((a, b) => a.localeCompare(b));
 }
 
-export function syncBrandUI() {
-  const toko = getPengaturanToko() || {};
-  const nama = toko.nama_toko || 'janbo_btg';
-  const tagline = toko.tagline || 'POS & Distribution Hub';
-
-  const brandName = document.getElementById('brand-name');
-  const brandTagline = document.getElementById('brand-tagline');
-  const brandLogo = document.getElementById('brand-logo');
-  const printName = document.getElementById('print-store-name');
-  const printTagline = document.getElementById('print-store-tagline');
-
-  if (brandName) brandName.textContent = nama;
-  if (brandTagline) brandTagline.textContent = tagline;
-  if (printName) printName.textContent = nama;
-  if (printTagline) printTagline.textContent = tagline;
-
-  if (brandLogo) {
-    if (toko.logo_url) {
-      brandLogo.innerHTML = `<img src="${toko.logo_url}" alt="Logo ${nama}" />`;
-    } else {
-      brandLogo.textContent = nama.slice(0, 2).toUpperCase();
-    }
-  }
+function getHargaSafe(produkId, periodeId) {
+  const hp = getHargaPeriode(produkId, periodeId);
+  if (hp.harga_ecer || hp.harga_semi_grosir || hp.harga_reseller) return hp;
+  // Fallback ke harga periode aktif (Ramadan 2027) jika periode historis tidak menyimpan rincian per SKU
+  return getHargaPeriode(produkId, 'ramadan-2027');
 }
 
-export function syncPeriodeSelector() {
-  const select = document.getElementById('periode-selector');
-  if (!select) return;
-  const activeId = getActivePeriodeId();
-  select.innerHTML = db.periode
-    .map(
-      (p) =>
-        `<option value="${p.id}" ${p.id === activeId ? 'selected' : ''}>${p.nama}${p.status === 'aktif' ? ' (Aktif)' : ''}</option>`
-    )
-    .join('');
-}
-
-function syncModeBadge() {
-  const badge = document.getElementById('mode-badge');
-  const userLabel = document.getElementById('user-label');
-  if (!badge) return;
-  if (IS_PREVIEW) {
-    badge.className = 'badge badge-warning';
-    badge.textContent = 'MODE PREVIEW';
-    if (userLabel) userLabel.textContent = 'Owner · Lokal';
+function upsertHargaPeriode(produkId, periodeId, { harga_ecer, harga_semi_grosir, harga_reseller }) {
+  const existing = db.harga_periode.find((h) => h.produk_id === produkId && h.periode_id === periodeId);
+  if (existing) {
+    existing.harga_ecer = Number(harga_ecer) || 0;
+    existing.harga_semi_grosir = Number(harga_semi_grosir) || 0;
+    existing.harga_reseller = Number(harga_reseller) || 0;
   } else {
-    badge.className = 'badge badge-success';
-    badge.textContent = 'LIVE SUPABASE';
-    if (userLabel) userLabel.textContent = 'Terhubung';
+    db.harga_periode.push({
+      id: uid('hp'),
+      produk_id: produkId,
+      periode_id: periodeId,
+      harga_ecer: Number(harga_ecer) || 0,
+      harga_semi_grosir: Number(harga_semi_grosir) || 0,
+      harga_reseller: Number(harga_reseller) || 0
+    });
   }
 }
 
-function renderModulePlaceholder(container, routeKey, meta, errMessage = '') {
-  container.innerHTML = `
-    <div class="card" style="max-width: 640px;">
-      <div class="card-header">
-        <h2 class="card-title">${meta.title}</h2>
-        <span class="badge badge-info">Segera Hadir</span>
+function openSharePricelistModal(produkList, periodeId) {
+  const toko = getPengaturanToko() || {};
+  const namaToko = toko.nama_toko || 'janbo_btg';
+  const tagline = toko.tagline || 'POS & Distribution Hub';
+  const periodeLabel = getPeriodeLabel(periodeId);
+
+  const bodyEl = document.createElement('div');
+  bodyEl.innerHTML = `
+    <div class="form-group">
+      <label class="form-label" for="pl-mode">Pilih Audiens / Mode Pricelist</label>
+      <select id="pl-mode" class="select">
+        <option value="reseller">Mode Reseller (Tanpa HPP &amp; Margin)</option>
+        <option value="ecer">Mode Pelanggan / Ecer (Tanpa HPP &amp; Harga Reseller)</option>
+        <option value="internal">Mode Internal / Owner (Lengkap dengan HPP &amp; Margin)</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="pl-custom-title">Nama Toko / Header (White-Label)</label>
+      <input id="pl-custom-title" class="input" type="text" value="${escapeHtml(namaToko)}" placeholder="Contoh: Kurma Berkah / Toko Anda" />
+      <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+        Kosongkan atau ubah jika ingin membagikan daftar harga dengan nama berbeda.
       </div>
-      <p style="margin-top: 0; color: var(--text-secondary);">
-        Shell navigasi untuk menu <strong>${meta.title}</strong> sudah aktif dan terhubung ke router.
-        File modul <code>modules/${routeKey}.js</code> belum dibuat pada batch ini.
-      </p>
+    </div>
+
+    <div class="form-group" style="margin-bottom: 0;">
+      <label class="form-label" for="pl-preview-text">Pratinjau Teks WhatsApp (Siap Salin)</label>
+      <textarea id="pl-preview-text" class="input" rows="8" readonly style="font-family: monospace; font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
+    </div>
+  `;
+
+  function buildWAText(mode, customName) {
+    const header = customName.trim() || namaToko;
+    const lines = [
+      `*DAFTAR HARGA — ${header.toUpperCase()}*`,
+      `${tagline} | Periode: ${periodeLabel}`,
+      `--------------------------------`
+    ];
+    produkList
+      .filter((p) => p.aktif !== false)
+      .forEach((p, idx) => {
+        const hp = getHargaSafe(p.id, periodeId);
+        lines.push(`${idx + 1}. *${p.nama}* (${p.gramasi || '-'})`);
+        if (mode === 'ecer') {
+          lines.push(`   Harga Ecer: ${formatRupiah(hp.harga_ecer)}`);
+        } else if (mode === 'reseller') {
+          lines.push(`   Ecer: ${formatRupiah(hp.harga_ecer)} | Semi-Grosir: ${formatRupiah(hp.harga_semi_grosir)} | Reseller: *${formatRupiah(hp.harga_reseller)}*`);
+        } else {
+          const margin = (Number(hp.harga_reseller) || 0) - (Number(p.hpp) || 0);
+          lines.push(`   HPP: ${formatRupiah(p.hpp)} | Ecer: ${formatRupiah(hp.harga_ecer)} | Semi: ${formatRupiah(hp.harga_semi_grosir)} | Res: ${formatRupiah(hp.harga_reseller)} (Margin: ${formatRupiah(margin)})`);
+        }
+      });
+    lines.push(`--------------------------------`);
+    lines.push(toko.footer_cetak || `Terima kasih telah berbelanja di ${header}.`);
+    return lines.join('\n');
+  }
+
+  function updatePreview() {
+    const mode = bodyEl.querySelector('#pl-mode').value;
+    const customName = bodyEl.querySelector('#pl-custom-title').value;
+    bodyEl.querySelector('#pl-preview-text').value = buildWAText(mode, customName);
+  }
+
+  bodyEl.querySelector('#pl-mode').addEventListener('change', updatePreview);
+  bodyEl.querySelector('#pl-custom-title').addEventListener('input', updatePreview);
+  updatePreview();
+
+  const footerEl = document.createElement('div');
+  footerEl.style.cssText = 'display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; width: 100%;';
+  footerEl.innerHTML = `
+    <button type="button" class="btn" id="btn-pl-cancel">Tutup</button>
+    <button type="button" class="btn" id="btn-pl-copy">Salin Teks WA</button>
+    <button type="button" class="btn btn-primary" id="btn-pl-print">Cetak / Simpan PDF</button>
+  `;
+
+  openModal({
+    title: 'Share & Cetak Pricelist',
+    body: bodyEl,
+    footer: footerEl
+  });
+
+  footerEl.querySelector('#btn-pl-cancel').addEventListener('click', closeModal);
+  footerEl.querySelector('#btn-pl-copy').addEventListener('click', async () => {
+    const text = bodyEl.querySelector('#pl-preview-text').value;
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Teks pricelist berhasil disalin! Siap paste ke WhatsApp.', 'success');
+    } catch (_) {
+      bodyEl.querySelector('#pl-preview-text').select();
+      document.execCommand('copy');
+      toast('Teks pricelist berhasil disalin!', 'success');
+    }
+  });
+
+  footerEl.querySelector('#btn-pl-print').addEventListener('click', () => {
+    const mode = bodyEl.querySelector('#pl-mode').value;
+    const customName = bodyEl.querySelector('#pl-custom-title').value.trim() || namaToko;
+    const activeItems = produkList.filter((p) => p.aktif !== false);
+
+    const rowsHtml = activeItems
+      .map((p, idx) => {
+        const hp = getHargaSafe(p.id, periodeId);
+        const margin = (Number(hp.harga_reseller) || 0) - (Number(p.hpp) || 0);
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td><strong>${escapeHtml(p.nama)}</strong><br><small style="color:#666;">${escapeHtml(p.gramasi || '-')}</small></td>
+            <td>${escapeHtml(p.sku)}</td>
+            <td>${escapeHtml(p.kategori || '-')}</td>
+            ${mode === 'internal' ? `<td style="text-align:right;">${formatRupiah(p.hpp)}</td>` : ''}
+            <td style="text-align:right;">${formatRupiah(hp.harga_ecer)}</td>
+            ${mode !== 'ecer' ? `<td style="text-align:right;">${formatRupiah(hp.harga_semi_grosir)}</td>` : ''}
+            ${mode !== 'ecer' ? `<td style="text-align:right;"><strong>${formatRupiah(hp.harga_reseller)}</strong></td>` : ''}
+            ${mode === 'internal' ? `<td style="text-align:right;">${formatRupiah(margin)}</td>` : ''}
+          </tr>
+        `;
+      })
+      .join('');
+
+    const win = window.open('', '_blank', 'width=900,height=700');
+    if (!win) {
+      toast('Izinkan popup browser untuk mencetak Pricelist.', 'warning');
+      return;
+    }
+    win.document.write(`
+      <!DOCTYPE html>
+      <html lang="id">
+      <head>
+        <meta charset="UTF-8" />
+        <title>Pricelist — ${escapeHtml(customName)}</title>
+        <style>
+          body { font-family: Arial, sans-serif; color: #1c1917; padding: 24px; }
+          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #d97706; padding-bottom: 12px; margin-bottom: 18px; }
+          h1 { margin: 0; font-size: 22px; color: #1c1917; }
+          .sub { font-size: 12px; color: #57534e; margin-top: 4px; }
+          table { width: 100%; border-collapse: collapse; font-size: 13px; }
+          th, td { border: 1px solid #d6d3d1; padding: 8px 10px; }
+          th { background: #fef3c7; text-align: left; font-size: 11.5px; text-transform: uppercase; }
+          .footer { margin-top: 20px; font-size: 11.5px; color: #78716c; text-align: center; }
+        </style>
+      </head>
+      <body>
+        <div class="header">
+          <div>
+            <h1>${escapeHtml(customName)}</h1>
+            <div class="sub">${escapeHtml(tagline)}</div>
+          </div>
+          <div style="text-align:right;">
+            <strong>DAFTAR HARGA (${mode === 'ecer' ? 'PELANGGAN' : mode === 'reseller' ? 'RESELLER' : 'INTERNAL'})</strong>
+            <div class="sub">Periode: ${escapeHtml(periodeLabel)}</div>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width:36px;text-align:center;">No</th>
+              <th>Produk</th>
+              <th>SKU</th>
+              <th>Kategori</th>
+              ${mode === 'internal' ? '<th style="text-align:right;">HPP</th>' : ''}
+              <th style="text-align:right;">Harga Ecer</th>
+              ${mode !== 'ecer' ? '<th style="text-align:right;">Semi-Grosir</th>' : ''}
+              ${mode !== 'ecer' ? '<th style="text-align:right;">Harga Reseller</th>' : ''}
+              ${mode === 'internal' ? '<th style="text-align:right;">Margin</th>' : ''}
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="footer">${escapeHtml(toko.footer_cetak || `Terima kasih telah berbelanja di ${customName}.`)}</div>
+        <script>window.onload = () => { window.print(); };</script>
+      </body>
+      </html>
+    `);
+    win.document.close();
+  });
+}
+
+function openProdukModal(produk = null, onSaved = () => {}) {
+  const periodeId = getActivePeriodeId();
+  const isEdit = Boolean(produk);
+  const harga = isEdit
+    ? getHargaSafe(produk.id, periodeId)
+    : { harga_ecer: 0, harga_semi_grosir: 0, harga_reseller: 0 };
+
+  let currentFotoUrl = isEdit ? produk.foto_url || '' : '';
+
+  const formEl = document.createElement('form');
+  formEl.id = 'form-produk';
+  formEl.innerHTML = `
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="inp-sku">SKU *</label>
+        <input id="inp-sku" class="input" type="text" required placeholder="PRN-NEW" value="${isEdit ? escapeHtml(produk.sku) : ''}" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="inp-kategori">Kategori *</label>
+        <input id="inp-kategori" class="input" type="text" required placeholder="Hardtop / Paket Lebaran" value="${isEdit ? escapeHtml(produk.kategori || '') : ''}" />
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="inp-nama">Nama Produk *</label>
+      <input id="inp-nama" class="input" type="text" required placeholder="Hardtop Super" value="${isEdit ? escapeHtml(produk.nama) : ''}" />
+    </div>
+
+    <div class="form-grid">
+      <div class="form-group">
+        <label class="form-label" for="inp-gramasi">Gramasi / Kemasan</label>
+        <input id="inp-gramasi" class="input" type="text" placeholder="@800gr" value="${isEdit ? escapeHtml(produk.gramasi || '') : ''}" />
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="inp-hpp">HPP (Rp) *</label>
+        <input id="inp-hpp" class="input" type="number" min="0" step="100" required value="${isEdit ? Number(produk.hpp) || 0 : 0}" />
+      </div>
+    </div>
+
+    <div style="margin: 8px 0 12px; padding: 12px; border-radius: var(--radius-md); background: var(--bg-surface-alt); border: 1px solid var(--border-color);">
+      <div style="font-size: 12px; font-weight: 700; color: var(--text-secondary); margin-bottom: 8px;">
+        Harga Jual Periode: ${escapeHtml(getPeriodeLabel(periodeId))}
+      </div>
+      <div class="form-grid" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="inp-ecer">Harga Ecer</label>
+          <input id="inp-ecer" class="input" type="number" min="0" step="100" value="${Number(harga.harga_ecer) || 0}" />
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="inp-semi">Semi-Grosir</label>
+          <input id="inp-semi" class="input" type="number" min="0" step="100" value="${Number(harga.harga_semi_grosir) || 0}" />
+        </div>
+        <div class="form-group" style="margin-bottom: 0;">
+          <label class="form-label" for="inp-reseller">Reseller</label>
+          <input id="inp-reseller" class="input" type="number" min="0" step="100" value="${Number(harga.harga_reseller) || 0}" />
+        </div>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="inp-foto">Foto Produk (opsional, maks 5MB)</label>
+      <input id="inp-foto" class="input" type="file" accept="image/*" />
+      <div id="foto-preview" style="margin-top: 8px;">
+        ${
+          currentFotoUrl
+            ? `<img src="${escapeHtml(currentFotoUrl)}" alt="Preview foto produk" style="width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color);" />`
+            : `<span style="font-size: 12px; color: var(--text-muted);">Belum ada foto diunggah.</span>`
+        }
+      </div>
+    </div>
+  `;
+
+  const footerEl = document.createElement('div');
+  footerEl.style.display = 'flex';
+  footerEl.style.gap = '8px';
+  footerEl.innerHTML = `
+    <button type="button" class="btn" id="btn-modal-cancel">Batal</button>
+    <button type="button" class="btn btn-primary" id="btn-modal-save">${isEdit ? 'Simpan Perubahan' : 'Tambah Produk'}</button>
+  `;
+
+  openModal({
+    title: isEdit ? `Edit Produk — ${produk.sku}` : 'Tambah Produk Baru',
+    body: formEl,
+    footer: footerEl
+  });
+
+  formEl.querySelector('#inp-foto').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast('Ukuran foto maksimal 5 MB.', 'warning');
+      e.target.value = '';
+      return;
+    }
+    try {
+      currentFotoUrl = await uploadMedia(file, 'produk');
+      formEl.querySelector('#foto-preview').innerHTML = `
+        <img src="${escapeHtml(currentFotoUrl)}" alt="Preview foto produk" style="width: 72px; height: 72px; object-fit: cover; border-radius: var(--radius-md); border: 1px solid var(--border-color);" />
+      `;
+    } catch (err) {
+      toast(err.message || 'Gagal membaca foto.', 'error');
+    }
+  });
+
+  footerEl.querySelector('#btn-modal-cancel').addEventListener('click', closeModal);
+  footerEl.querySelector('#btn-modal-save').addEventListener('click', () => {
+    const sku = formEl.querySelector('#inp-sku').value.trim().toUpperCase();
+    const nama = formEl.querySelector('#inp-nama').value.trim();
+    const kategori = formEl.querySelector('#inp-kategori').value.trim();
+    const gramasi = formEl.querySelector('#inp-gramasi').value.trim();
+    const hpp = Number(formEl.querySelector('#inp-hpp').value) || 0;
+    const harga_ecer = Number(formEl.querySelector('#inp-ecer').value) || 0;
+    const harga_semi_grosir = Number(formEl.querySelector('#inp-semi').value) || 0;
+    const harga_reseller = Number(formEl.querySelector('#inp-reseller').value) || 0;
+
+    if (!sku || !nama || !kategori) {
+      toast('SKU, Nama Produk, dan Kategori wajib diisi.', 'warning');
+      return;
+    }
+
+    const dup = db.produk.find((p) => p.sku.toUpperCase() === sku && (!isEdit || p.id !== produk.id));
+    if (dup) {
+      toast(`SKU "${sku}" sudah digunakan produk lain.`, 'error');
+      return;
+    }
+
+    let produkId;
+    if (isEdit) {
+      produk.sku = sku;
+      produk.nama = nama;
+      produk.kategori = kategori;
+      produk.gramasi = gramasi;
+      produk.hpp = hpp;
+      produk.foto_url = currentFotoUrl;
+      produkId = produk.id;
+    } else {
+      produkId = uid('p');
+      db.produk.unshift({
+        id: produkId,
+        sku,
+        nama,
+        kategori,
+        gramasi,
+        hpp,
+        foto_url: currentFotoUrl,
+        aktif: true
+      });
+    }
+
+    upsertHargaPeriode(produkId, periodeId, { harga_ecer, harga_semi_grosir, harga_reseller });
+    saveDB();
+    closeModal();
+    toast(isEdit ? 'Produk berhasil diperbarui.' : 'Produk baru berhasil ditambahkan.', 'success');
+    onSaved();
+  });
+}
+
+export async function render(container) {
+  const periodeId = getActivePeriodeId();
+  const categories = getAllCategories();
+  const posisiStok = getPosisiStok(periodeId);
+  const stokMap = new Map(posisiStok.map((s) => [s.produk_id, s.siap_jual]));
+
+  const totalSku = db.produk.length;
+  const totalAktif = db.produk.filter((p) => p.aktif !== false).length;
+
+  let totalMarginPct = 0;
+  let countMargin = 0;
+  for (const p of db.produk.filter((item) => item.aktif !== false)) {
+    const hp = getHargaSafe(p.id, periodeId);
+    if (hp.harga_reseller > 0) {
+      totalMarginPct += ((hp.harga_reseller - (Number(p.hpp) || 0)) / hp.harga_reseller) * 100;
+      countMargin += 1;
+    }
+  }
+  const avgMarginPct = countMargin > 0 ? Math.round(totalMarginPct / countMargin) : 0;
+
+  let filtered = db.produk.filter((p) => {
+    const matchStatus =
+      selectedStatus === 'semua' ||
+      (selectedStatus === 'aktif' && p.aktif !== false) ||
+      (selectedStatus === 'nonaktif' && p.aktif === false);
+    const matchKategori = selectedKategori === 'semua' || p.kategori === selectedKategori;
+    const q = searchQuery.toLowerCase();
+    const matchQuery = !q || p.sku.toLowerCase().includes(q) || p.nama.toLowerCase().includes(q) || (p.kategori || '').toLowerCase().includes(q);
+    return matchStatus && matchKategori && matchQuery;
+  });
+
+  filtered = [...filtered].sort((a, b) => {
+    const hpA = getHargaSafe(a.id, periodeId).harga_reseller || 0;
+    const hpB = getHargaSafe(b.id, periodeId).harga_reseller || 0;
+    const stA = stokMap.get(a.id) ?? 0;
+    const stB = stokMap.get(b.id) ?? 0;
+    if (sortBy === 'harga_asc') return hpA - hpB;
+    if (sortBy === 'harga_desc') return hpB - hpA;
+    if (sortBy === 'stok_desc') return stB - stA;
+    return (a.nama || '').localeCompare(b.nama || '');
+  });
+
+  container.innerHTML = `
+    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Total SKU</div>
+          <div class="kpi-value">${totalSku}</div>
+          <div class="kpi-sub">Semua produk terdaftar</div>
+        </div>
+      </div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--success-soft); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">SKU Aktif</div>
+          <div class="kpi-value">${totalAktif}</div>
+          <div class="kpi-sub">Siap ditransaksikan</div>
+        </div>
+      </div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--info-soft); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Kategori</div>
+          <div class="kpi-value">${categories.length}</div>
+          <div class="kpi-sub">Periode: ${escapeHtml(getPeriodeLabel(periodeId))}</div>
+        </div>
+      </div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
+        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--warning-soft); color: var(--warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">Rata-rata Margin</div>
+          <div class="kpi-value">${avgMarginPct}%</div>
+          <div class="kpi-sub">Harga reseller aktif</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="padding: 16px;">
+      <div class="toolbar no-print" style="flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color); margin-bottom: 14px;">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+          <div style="position: relative; flex: 1; min-width: 240px; max-width: 380px;">
+            <input id="kat-search" class="input" type="search" placeholder="Cari SKU, nama produk, atau kategori..." value="${escapeHtml(searchQuery)}" style="font-size: 13px;" />
+          </div>
+          <div class="toolbar-group">
+            <div style="display: inline-flex; border: 1px solid var(--border-strong); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-surface-alt);">
+              <button type="button" class="btn btn-sm ${viewMode === 'table' ? 'btn-primary' : ''}" data-view="table" style="border: none; border-radius: 0; font-size: 12px;">Tabel</button>
+              <button type="button" class="btn btn-sm ${viewMode === 'grid' ? 'btn-primary' : ''}" data-view="grid" style="border: none; border-radius: 0; font-size: 12px;">Kartu</button>
+            </div>
+            <button id="btn-kat-print" class="btn btn-sm" type="button">Share / Cetak Pricelist</button>
+            <button id="btn-kat-add" class="btn btn-primary btn-sm" type="button">+ Tambah Produk</button>
+          </div>
+        </div>
+        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <select id="kat-filter-kategori" class="select-compact" style="font-size: 12px;">
+            <option value="semua">Semua Kategori</option>
+            ${categories.map((c) => `<option value="${escapeHtml(c)}" ${selectedKategori === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+          </select>
+          <select id="kat-filter-status" class="select-compact" style="font-size: 12px;">
+            <option value="aktif" ${selectedStatus === 'aktif' ? 'selected' : ''}>Status: Aktif</option>
+            <option value="nonaktif" ${selectedStatus === 'nonaktif' ? 'selected' : ''}>Status: Nonaktif</option>
+            <option value="semua" ${selectedStatus === 'semua' ? 'selected' : ''}>Semua Status</option>
+          </select>
+          <select id="kat-sort" class="select-compact" style="font-size: 12px;">
+            <option value="nama_asc" ${sortBy === 'nama_asc' ? 'selected' : ''}>Urut: Nama (A-Z)</option>
+            <option value="harga_asc" ${sortBy === 'harga_asc' ? 'selected' : ''}>Urut: Harga Termurah</option>
+            <option value="harga_desc" ${sortBy === 'harga_desc' ? 'selected' : ''}>Urut: Harga Termahal</option>
+            <option value="stok_desc" ${sortBy === 'stok_desc' ? 'selected' : ''}>Urut: Stok Terbanyak</option>
+          </select>
+          <span style="margin-left: auto; font-size: 12px; color: var(--text-muted);">
+            Menampilkan <strong>${filtered.length}</strong> produk
+          </span>
+        </div>
+      </div>
+
       ${
-        errMessage
-          ? `<div style="margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg-surface-alt); font-size: 12px; color: var(--text-muted);">Detail teknis: ${errMessage}</div>`
-          : ''
+        viewMode === 'table'
+          ? `
+      <div class="table-wrap">
+        <table class="table" style="font-size: 12.5px;">
+          <thead>
+            <tr>
+              <th>Produk</th>
+              <th>SKU</th>
+              <th>Kategori</th>
+              <th class="num">Stok</th>
+              <th class="num">HPP</th>
+              <th class="num">Ecer</th>
+              <th class="num">Semi-Grosir</th>
+              <th class="num">Reseller</th>
+              <th class="num">Margin</th>
+              <th>Status</th>
+              <th class="no-print" style="text-align: right;">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              filtered.length === 0
+                ? `<tr><td colspan="11" style="text-align: center; padding: 32px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</td></tr>`
+                : filtered
+                    .map((p) => {
+                      const hp = getHargaSafe(p.id, periodeId);
+                      const isAktif = p.aktif !== false;
+                      const siapJual = stokMap.get(p.id) ?? 0;
+                      const marginRp = (Number(hp.harga_reseller) || 0) - (Number(p.hpp) || 0);
+                      const marginPct = hp.harga_reseller > 0 ? Math.round((marginRp / hp.harga_reseller) * 100) : 0;
+                      const stokBadge = siapJual <= 0 ? 'badge-danger' : siapJual <= 10 ? 'badge-warning' : 'badge-success';
+                      return `
+                        <tr>
+                          <td>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                              ${
+                                p.foto_url
+                                  ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nama)}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-color);" />`
+                                  : `<div style="width: 34px; height: 34px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-text); font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center;">${escapeHtml((p.nama || 'JB').slice(0, 2).toUpperCase())}</div>`
+                              }
+                              <div>
+                                <strong>${escapeHtml(p.nama)}</strong>
+                                <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.gramasi || '-')}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td><code>${escapeHtml(p.sku)}</code></td>
+                          <td><span class="badge badge-neutral">${escapeHtml(p.kategori || '-')}</span></td>
+                          <td class="num"><span class="badge ${stokBadge}">${siapJual} pcs</span></td>
+                          <td class="num">${formatRupiah(p.hpp)}</td>
+                          <td class="num">${formatRupiah(hp.harga_ecer)}</td>
+                          <td class="num">${formatRupiah(hp.harga_semi_grosir)}</td>
+                          <td class="num"><strong>${formatRupiah(hp.harga_reseller)}</strong></td>
+                          <td class="num" style="color: ${marginRp >= 0 ? 'var(--success)' : 'var(--danger)'}; font-weight: 600;">
+                            ${formatRupiah(marginRp)} <span style="font-size: 10.5px;">(${marginPct}%)</span>
+                          </td>
+                          <td><span class="badge ${isAktif ? 'badge-success' : 'badge-neutral'}">${isAktif ? 'Aktif' : 'Nonaktif'}</span></td>
+                          <td class="no-print" style="text-align: right; white-space: nowrap;">
+                            <button type="button" class="btn btn-sm" data-action="edit" data-id="${p.id}">Edit</button>
+                            <button type="button" class="btn btn-sm" data-action="toggle" data-id="${p.id}">${isAktif ? 'Nonaktif' : 'Aktifkan'}</button>
+                          </td>
+                        </tr>
+                      `;
+                    })
+                    .join('')
+            }
+          </tbody>
+        </table>
+      </div>
+      `
+          : `
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 14px;">
+        ${
+          filtered.length === 0
+            ? `<div style="grid-column: 1 / -1; text-align: center; padding: 28px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</div>`
+            : filtered
+                .map((p) => {
+                  const hp = getHargaSafe(p.id, periodeId);
+                  const isAktif = p.aktif !== false;
+                  const siapJual = stokMap.get(p.id) ?? 0;
+                  const stokBadge = siapJual <= 0 ? 'badge-danger' : siapJual <= 10 ? 'badge-warning' : 'badge-success';
+                  return `
+                    <div class="card" style="padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+                      <div style="position: relative; aspect-ratio: 4/3; border-radius: var(--radius-md); overflow: hidden; background: var(--accent-soft); display: flex; align-items: center; justify-content: center;">
+                        ${
+                          p.foto_url
+                            ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nama)}" style="width: 100%; height: 100%; object-fit: cover;" />`
+                            : `<span style="font-size: 24px; font-weight: 800; color: var(--accent-text);">${escapeHtml((p.nama || 'JB').slice(0, 2).toUpperCase())}</span>`
+                        }
+                        <span class="badge ${stokBadge}" style="position: absolute; top: 8px; right: 8px;">${siapJual} pcs</span>
+                      </div>
+                      <div>
+                        <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p.sku)} · ${escapeHtml(p.kategori || '-')}</div>
+                        <div style="font-weight: 700; font-size: 13.5px; margin-top: 2px;">${escapeHtml(p.nama)}</div>
+                        <div style="font-size: 12px; color: var(--text-secondary); margin-top: 6px; display: flex; flex-direction: column; gap: 2px;">
+                          <div style="display: flex; justify-content: space-between;"><span>Ecer:</span><strong>${formatRupiah(hp.harga_ecer)}</strong></div>
+                          <div style="display: flex; justify-content: space-between;"><span>Semi-Grosir:</span><strong>${formatRupiah(hp.harga_semi_grosir)}</strong></div>
+                          <div style="display: flex; justify-content: space-between;"><span>Reseller:</span><strong style="color: var(--accent-text);">${formatRupiah(hp.harga_reseller)}</strong></div>
+                        </div>
+                      </div>
+                      <div class="no-print" style="display: flex; gap: 6px; margin-top: auto;">
+                        <button type="button" class="btn btn-sm" style="flex: 1;" data-action="edit" data-id="${p.id}">Edit</button>
+                        <button type="button" class="btn btn-sm" data-action="toggle" data-id="${p.id}">${isAktif ? 'Nonaktif' : 'Aktifkan'}</button>
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')
+        }
+      </div>
+      `
       }
     </div>
   `;
-}
 
-function closeMobileSidebar() {
-  const sidebar = document.getElementById('sidebar');
-  const backdrop = document.getElementById('sidebar-backdrop');
-  if (sidebar) sidebar.classList.remove('open');
-  if (backdrop) backdrop.hidden = true;
-}
-
-// ==========================================================================
-// ANIMASI SLIDING PILL SIDEBAR (ADOPSI DARI REFERENSI MARFA)
-// ==========================================================================
-function updateSidebarPill(activeLink) {
-  const nav = document.getElementById('sidebar-nav');
-  if (!nav || !activeLink) return;
-
-  let pill = nav.querySelector('.sidebar-nav-pill');
-  if (!pill) {
-    pill = document.createElement('div');
-    pill.className = 'sidebar-nav-pill';
-    nav.prepend(pill);
-  }
-
-  const navRect = nav.getBoundingClientRect();
-  const linkRect = activeLink.getBoundingClientRect();
-  const offsetY = linkRect.top - navRect.top + nav.scrollTop;
-
-  pill.style.height = `${linkRect.height}px`;
-  pill.style.transform = `translateY(${offsetY}px)`;
-  pill.style.opacity = '1';
-}
-
-// ==========================================================================
-// EFEK SUARA KLIK HALUS (WEB AUDIO API — TANPA FILE MP3)
-// ==========================================================================
-let audioCtx = null;
-function playClickSound(type = 'tap') {
-  try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === 'suspended') audioCtx.resume();
-
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-
-    const now = audioCtx.currentTime;
-    if (type === 'theme') {
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(520, now);
-      osc.frequency.exponentialRampToValueAtTime(280, now + 0.09);
-      gain.gain.setValueAtTime(0.08, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
-      osc.start(now);
-      osc.stop(now + 0.095);
-    } else {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(680, now);
-      osc.frequency.exponentialRampToValueAtTime(340, now + 0.045);
-      gain.gain.setValueAtTime(0.045, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-      osc.start(now);
-      osc.stop(now + 0.05);
-    }
-  } catch (_) {
-    // Abaikan jika browser memblokir audio
-  }
-}
-
-// Transisi Circular Wipe saat ganti tema (persis seperti referensi video)
-function wipeTheme(originEl, changeFn) {
-  if (!document.startViewTransition || !originEl) {
-    changeFn();
-    return;
-  }
-  const rect = originEl.getBoundingClientRect();
-  const x = rect.left + rect.width / 2;
-  const y = rect.top + rect.height / 2;
-  const endRadius = Math.hypot(
-    Math.max(x, window.innerWidth - x),
-    Math.max(y, window.innerHeight - y)
-  );
-
-  const transition = document.startViewTransition(() => changeFn());
-  transition.ready.then(() => {
-    document.documentElement.animate(
-      {
-        clipPath: [
-          `circle(0px at ${x}px ${y}px)`,
-          `circle(${endRadius}px at ${x}px ${y}px)`
-        ]
-      },
-      {
-        duration: 480,
-        easing: 'cubic-bezier(0.65, 0, 0.35, 1)',
-        pseudoElement: '::view-transition-new(root)'
-      }
-    );
+  container.querySelector('#kat-search').addEventListener('input', (e) => {
+    searchQuery = e.target.value;
+    render(container);
   });
-}
-
-export async function navigate(forceRoute = null) {
-  const routeKey = forceRoute && ROUTES[forceRoute] ? forceRoute : getCurrentRoute();
-  const meta = ROUTES[routeKey];
-  const view = document.getElementById('app-view');
-
-  let activeLink = null;
-  document.querySelectorAll('#sidebar-nav .nav-link').forEach((link) => {
-    const isActive = link.dataset.route === routeKey;
-    link.classList.toggle('active', isActive);
-    if (isActive) activeLink = link;
+  container.querySelector('#kat-filter-kategori').addEventListener('change', (e) => {
+    selectedKategori = e.target.value;
+    render(container);
   });
-  requestAnimationFrame(() => updateSidebarPill(activeLink));
-
-  const titleEl = document.getElementById('page-title');
-  const subtitleEl = document.getElementById('page-subtitle');
-  const printTitle = document.getElementById('print-doc-title');
-  const printDate = document.getElementById('print-doc-date');
-
-  if (titleEl) titleEl.textContent = meta.title;
-  if (subtitleEl) subtitleEl.textContent = meta.subtitle;
-  if (printTitle) printTitle.textContent = meta.title;
-  if (printDate) printDate.textContent = `Dicetak: ${formatTanggal(new Date().toISOString())}`;
-
-  closeMobileSidebar();
-
-  if (!view) return;
-  view.innerHTML = `
-    <div class="loading-state">
-      <div class="spinner" aria-hidden="true"></div>
-      <p>Memuat ${meta.title}...</p>
-    </div>
-  `;
-
-  try {
-    const mod = await import(`${meta.module}?v=${Date.now()}`);
-    if (typeof mod.render === 'function') {
-      await mod.render(view, { navigate, syncBrandUI, syncPeriodeSelector });
-    } else if (typeof mod.default === 'function') {
-      await mod.default(view, { navigate, syncBrandUI, syncPeriodeSelector });
-    } else {
-      renderModulePlaceholder(view, routeKey, meta, 'Modul tidak mengekspor fungsi render(container).');
-    }
-  } catch (err) {
-    renderModulePlaceholder(view, routeKey, meta, err?.message || 'File modul belum ditemukan.');
-  }
-}
-
-function bindShellEvents() {
-  window.addEventListener('hashchange', () => navigate());
-
-  const btnOpen = document.getElementById('btn-sidebar-open');
-  const btnClose = document.getElementById('btn-sidebar-close');
-  const backdrop = document.getElementById('sidebar-backdrop');
-  const sidebar = document.getElementById('sidebar');
-
-  if (btnOpen && sidebar && backdrop) {
-    btnOpen.addEventListener('click', () => {
-      sidebar.classList.add('open');
-      backdrop.hidden = false;
+  container.querySelector('#kat-filter-status').addEventListener('change', (e) => {
+    selectedStatus = e.target.value;
+    render(container);
+  });
+  container.querySelector('#kat-sort').addEventListener('change', (e) => {
+    sortBy = e.target.value;
+    render(container);
+  });
+  container.querySelectorAll('[data-view]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      viewMode = btn.dataset.view;
+      render(container);
     });
-  }
-  if (btnClose) btnClose.addEventListener('click', closeMobileSidebar);
-  if (backdrop) backdrop.addEventListener('click', closeMobileSidebar);
+  });
 
-  // Toggle Mini-Sidebar (Icon-Only) di Desktop
-  const shell = document.getElementById('app-shell');
-  const btnCollapse = document.getElementById('btn-sidebar-collapse');
-  if (shell && btnCollapse) {
-    const isCollapsed = localStorage.getItem('janbo_btg_sidebar_collapsed') === '1';
-    if (isCollapsed) shell.classList.add('sidebar-collapsed');
+  container.querySelector('#btn-kat-print').addEventListener('click', () => openSharePricelistModal(filtered, periodeId));
+  container.querySelector('#btn-kat-add').addEventListener('click', () => openProdukModal(null, () => render(container)));
 
-    btnCollapse.addEventListener('click', () => {
-      const next = shell.classList.toggle('sidebar-collapsed');
-      localStorage.setItem('janbo_btg_sidebar_collapsed', next ? '1' : '0');
-      const activeLink = document.querySelector('#sidebar-nav .nav-link.active');
-      requestAnimationFrame(() => updateSidebarPill(activeLink));
+  container.querySelectorAll('[data-action="edit"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prod = db.produk.find((item) => item.id === btn.dataset.id);
+      if (prod) openProdukModal(prod, () => render(container));
     });
-  }
-
-  // Tooltip otomatis saat sidebar dalam mode ramping
-  document.querySelectorAll('#sidebar-nav .nav-link').forEach((link) => {
-    const label = link.querySelector('.nav-label')?.textContent?.trim();
-    if (label) link.setAttribute('title', label);
   });
-
-  const btnTheme = document.getElementById('btn-theme-toggle');
-  if (btnTheme) {
-    btnTheme.addEventListener('click', () => {
-      const current = document.documentElement.getAttribute('data-theme') || 'light';
-      const next = current === 'dark' ? 'light' : 'dark';
-      playClickSound('theme');
-      wipeTheme(btnTheme, () => applyTheme(next));
-      toast(`Tema diubah ke ${next === 'dark' ? 'Dark Mode' : 'Light Mode'}`, 'info', 1800);
+  container.querySelectorAll('[data-action="toggle"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const prod = db.produk.find((item) => item.id === btn.dataset.id);
+      if (!prod) return;
+      prod.aktif = prod.aktif === false;
+      saveDB();
+      toast(`Produk ${prod.nama} ${prod.aktif ? 'diaktifkan' : 'dinonaktifkan'}.`, 'info');
+      render(container);
     });
-  }
-
-  // Suara klik halus global untuk tombol & link sidebar
-  document.addEventListener('click', (e) => {
-    if (e.target.closest('button:not(#btn-theme-toggle), .nav-link, [data-tab], [data-view]')) {
-      playClickSound('tap');
-    }
   });
-
-  const periodeSelect = document.getElementById('periode-selector');
-  if (periodeSelect) {
-    periodeSelect.addEventListener('change', (e) => {
-      setActivePeriodeId(e.target.value);
-      toast(`Periode aktif: ${e.target.options[e.target.selectedIndex].text}`, 'success', 2000);
-      navigate();
-    });
-  }
-
-  document.querySelectorAll('[data-modal-close]').forEach((el) => {
-    el.addEventListener('click', closeModal);
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModal();
-  });
-}
-
-function bootstrap() {
-  applyTheme(getSavedTheme());
-  syncBrandUI();
-  syncPeriodeSelector();
-  syncModeBadge();
-  bindShellEvents();
-  navigate();
-}
-
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootstrap);
-} else {
-  bootstrap();
 }
