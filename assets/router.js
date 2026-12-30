@@ -155,6 +155,29 @@ function closeMobileSidebar() {
 }
 
 // ==========================================================================
+// ANIMASI SLIDING PILL SIDEBAR (ADOPSI DARI REFERENSI MARFA)
+// ==========================================================================
+function updateSidebarPill(activeLink) {
+  const nav = document.getElementById('sidebar-nav');
+  if (!nav || !activeLink) return;
+
+  let pill = nav.querySelector('.sidebar-nav-pill');
+  if (!pill) {
+    pill = document.createElement('div');
+    pill.className = 'sidebar-nav-pill';
+    nav.prepend(pill);
+  }
+
+  const navRect = nav.getBoundingClientRect();
+  const linkRect = activeLink.getBoundingClientRect();
+  const offsetY = linkRect.top - navRect.top + nav.scrollTop;
+
+  pill.style.height = `${linkRect.height}px`;
+  pill.style.transform = `translateY(${offsetY}px)`;
+  pill.style.opacity = '1';
+}
+
+// ==========================================================================
 // EFEK SUARA KLIK HALUS (WEB AUDIO API — TANPA FILE MP3)
 // ==========================================================================
 let audioCtx = null;
@@ -228,9 +251,13 @@ export async function navigate(forceRoute = null) {
   const meta = ROUTES[routeKey];
   const view = document.getElementById('app-view');
 
+  let activeLink = null;
   document.querySelectorAll('#sidebar-nav .nav-link').forEach((link) => {
-    link.classList.toggle('active', link.dataset.route === routeKey);
+    const isActive = link.dataset.route === routeKey;
+    link.classList.toggle('active', isActive);
+    if (isActive) activeLink = link;
   });
+  requestAnimationFrame(() => updateSidebarPill(activeLink));
 
   const titleEl = document.getElementById('page-title');
   const subtitleEl = document.getElementById('page-subtitle');
