@@ -239,6 +239,19 @@ export function formatOpex(nominal) {
   return formatRupiah(nominal);
 }
 
+export function formatTanggal(isoString) {
+  if (!isoString) return '-';
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return String(isoString);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(d);
+}
+
 export function toast(message, type = 'info', duration = 3200) {
   const container = document.getElementById('toast-container');
   if (!container) return;
