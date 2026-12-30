@@ -310,6 +310,27 @@ function bindShellEvents() {
   if (btnClose) btnClose.addEventListener('click', closeMobileSidebar);
   if (backdrop) backdrop.addEventListener('click', closeMobileSidebar);
 
+  // Toggle Mini-Sidebar (Icon-Only) di Desktop
+  const shell = document.getElementById('app-shell');
+  const btnCollapse = document.getElementById('btn-sidebar-collapse');
+  if (shell && btnCollapse) {
+    const isCollapsed = localStorage.getItem('janbo_btg_sidebar_collapsed') === '1';
+    if (isCollapsed) shell.classList.add('sidebar-collapsed');
+
+    btnCollapse.addEventListener('click', () => {
+      const next = shell.classList.toggle('sidebar-collapsed');
+      localStorage.setItem('janbo_btg_sidebar_collapsed', next ? '1' : '0');
+      const activeLink = document.querySelector('#sidebar-nav .nav-link.active');
+      requestAnimationFrame(() => updateSidebarPill(activeLink));
+    });
+  }
+
+  // Tooltip otomatis saat sidebar dalam mode ramping
+  document.querySelectorAll('#sidebar-nav .nav-link').forEach((link) => {
+    const label = link.querySelector('.nav-label')?.textContent?.trim();
+    if (label) link.setAttribute('title', label);
+  });
+
   const btnTheme = document.getElementById('btn-theme-toggle');
   if (btnTheme) {
     btnTheme.addEventListener('click', () => {
