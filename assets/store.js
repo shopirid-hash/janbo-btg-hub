@@ -238,6 +238,85 @@ export function uid(prefix = 'id') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+/**
+ * Generator idempotency_key unik untuk mencegah duplikasi transaksi / partial write
+ * saat mengirim mutasi stok, pembayaran, atau konversi nota ke Supabase RPC.
+ */
+export function generateIdempotencyKey(scope = 'tx') {
+  return `${scope}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+}
+
+/**
+ * Sanitasi string anti-XSS untuk seluruh render HTML dinamis lintas modul.
+ */
+export function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+/**
+ * Sinkronisasi data awal dari Supabase saat IS_PREVIEW = false dan sesi Auth aktif.
+ * Aman dipanggil saat mode preview (langsung mengembalikan status skipped).
+ */
+export async function syncFromSupabase() {
+  if (IS_PREVIEW || !supabaseClient) {
+    return { ok: true, mode: 'preview' };
+  }
+  const { data: sessionData } = await supabaseClient.auth.getSession();
+  if (!sessionData?.session) {
+    return { ok: false, error: 'Sesi login Supabase belum aktif.' };
+  }
+
+  try {
+    const tables = [
+      'pengaturan_toko',
+      'periode',
+      'akun_kas',
+      'produk',
+      'harga_periode',
+      'mutasi_stok',
+      'reseller',
+      'toko_titipan',
+      'rekap_order',
+      'rekap_order_item',
+      'titipan',
+      'titipan_item',
+      'nota',
+      'nota_item',
+      'pembayaran_reseller',
+      'buku_kas_harian',
+      'pengeluaran_opex',
+      'konten_promosi',
+      'tutup_musim_snapshot'
+    ];
+
+    const results = await Promise.all(
+      tables.map((t) => supabaseClient.from(t).select('*'))
+    );
+
+    results.forEach((res, idx) => {
+      const table = tables[idx];
+      if (!res.error && Array.isArray(res.data)) {
+        if (table === 'pengaturan_toko') {
+          if (res.data[0]) db.pengaturan_toko = { ...db.pengaturan_toko, ...res.data[0] };
+        } else {
+          db[table] = res.data;
+        }
+      }
+    });
+
+    saveDB();
+    return { ok: true, mode: 'live' };
+  } catch (err) {
+    console.error('Gagal sinkronisasi dari Supabase:', err);
+    return { ok: false, error: err.message || 'Gagal sinkronisasi data.' };
+  }
+}
+
 export function formatRupiah(nominal = 0) {
   const n = Number(nominal) || 0;
   return new Intl.NumberFormat('id-ID', {
