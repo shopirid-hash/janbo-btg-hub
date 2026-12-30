@@ -45,18 +45,25 @@ function getPeriodeLabel(periodeId) {
  */
 function parseQuickOrderWA(rawText) {
   const text = (rawText || '').trim();
-  if (!text) return [];
+  if (!text) return { parsed: [], unmatched: 0 };
   const produkAktif = db.produk.filter((p) => p.aktif !== false);
-  const results = [];
+  const parsed = [];
+  let unmatched = 0;
 
-  // Pecah berdasarkan baris baru atau koma terlebih dahulu
+  // Pecah berdasarkan baris baru, koma, atau titik koma terlebih dahulu
   const segments = text.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
   for (const seg of segments) {
     const match = seg.match(/^(.*?)[:=\-\s]+(\d+)\s*(?:pcs|toples|box|dus|btl)?$/i);
-    if (!match) continue;
+    if (!match) {
+      unmatched += 1;
+      continue;
+    }
     const kw = match[1].trim().toLowerCase();
     const qty = Number(match[2]) || 0;
-    if (!kw || qty <= 0) continue;
+    if (!kw || qty <= 0) {
+      unmatched += 1;
+      continue;
+    }
 
     // Cari produk yang paling cocok (SKU atau nama)
     const found =
@@ -65,10 +72,12 @@ function parseQuickOrderWA(rawText) {
       produkAktif.find((p) => kw.split(/\s+/).every((word) => word.length > 2 && p.nama.toLowerCase().includes(word)));
 
     if (found) {
-      results.push({ produk_id: found.id, qty, catatan: '' });
+      parsed.push({ produk_id: found.id, qty, catatan: '' });
+    } else {
+      unmatched += 1;
     }
   }
-  return results;
+  return { parsed, unmatched };
 }
 
 function openTambahOrderModal(onSaved = () => {}, existingRekapId = null) {
@@ -151,14 +160,19 @@ function openTambahOrderModal(onSaved = () => {}, existingRekapId = null) {
   bodyEl.querySelector('#btn-ro-add-row').addEventListener('click', () => addRow());
 
   bodyEl.querySelector('#btn-ro-parse').addEventListener('click', () => {
-    const parsed = parseQuickOrderWA(bodyEl.querySelector('#ro-wa-paste').value);
+    const { parsed, unmatched } = parseQuickOrderWA(bodyEl.querySelector('#ro-wa-paste').value);
     if (!parsed.length) {
       toast('Tidak ditemukan pola "Nama Produk : Qty" yang cocok.', 'warning');
       return;
     }
     rowsWrap.innerHTML = '';
     parsed.forEach((it) => addRow(it.produk_id, it.qty, it.catatan));
-    toast(`${parsed.length} varian berhasil diekstrak dari teks WA.`, 'success');
+    toast(
+      unmatched > 0
+        ? `${parsed.length} varian diekstrak (${unmatched} baris belum cocok, silakan cek manual).`
+        : `${parsed.length} varian berhasil diekstrak dari teks WA.`,
+      unmatched > 0 ? 'warning' : 'success'
+    );
   });
 
   const footerEl = document.createElement('div');
