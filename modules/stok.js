@@ -1,14 +1,16 @@
 /* ==========================================================================
    JANBO_BTG — POS & DISTRIBUTION HUB
-   modules/stok.js (Versi Utuh: Ledger Multi-Varian, Anti-XSS & Restock WA)
+   modules/stok.js (Ledger Multi-Varian, Stok Ready, Anti-XSS & Restock WA)
    ========================================================================== */
 
 import {
   db,
   JENIS_MUTASI_BAKU,
   getActivePeriodeId,
+  getActivePeriodeConfig,
   getPosisiStok,
   createMutasiBatch,
+  formatRupiah,
   formatTanggal,
   openModal,
   closeModal,
@@ -17,7 +19,7 @@ import {
 
 let searchQuery = '';
 let filterJenis = 'semua';
-let filterKondisi = 'semua'; // 'semua' | 'aman' | 'menipis' | 'habis'
+let filterKondisi = 'semua'; // 'semua' | 'aman' | 'menipis' | 'habis' | 'kloter'
 let filterDateFrom = '';
 let filterDateTo = '';
 let targetStokAman = 20;
@@ -32,9 +34,6 @@ const MUTASI_LABEL = {
   retur_supplier: { label: 'Retur Supplier', badge: 'badge-danger', sign: '−' }
 };
 
-/**
- * Sanitasi teks user untuk mencegah XSS pada template HTML
- */
 function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -53,27 +52,8 @@ function getProdukById(id) {
   return db.produk.find((p) => p.id === id);
 }
 
-/**
- * Hitung total qty PO terbuka (Rekap Order berstatus 'terbuka') per produk
- */
-function getPoTerbukaMap(periodeId) {
-  const map = new Map();
-  const rekapIds = new Set(
-    (db.rekap_order || [])
-      .filter((r) => r.periode_id === periodeId && r.status === 'terbuka')
-      .map((r) => r.id)
-  );
-  for (const it of db.rekap_order_item || []) {
-    if (!rekapIds.has(it.rekap_order_id)) continue;
-    map.set(it.produk_id, (map.get(it.produk_id) || 0) + (Number(it.qty) || 0));
-  }
-  return map;
-}
-
-/**
- * Modal Rekomendasi Pesan ke Supplier (otomatis hitung dari Target & PO Terbuka)
- */
-function openRestockModal(posisi, poMap, periodeId) {
+function openRestockModal(posisi, periodeId) {
+  const cfg = getActivePeriodeConfig(periodeId);
   const bodyEl = document.createElement('div');
   bodyEl.innerHTML = `
     <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap;">
@@ -81,19 +61,23 @@ function openRestockModal(posisi, poMap, periodeId) {
         <label class="form-label" for="rst-target">Target Stok Aman per SKU (pcs)</label>
         <input id="rst-target" class="input" type="number" min="0" value="${targetStokAman}" />
       </div>
-      <div style="flex: 1; min-width: 220px; font-size: 12px; color: var(--text-muted); padding-top: 18px;">
-        Rumus: <strong>(Target + PO Terbuka) &minus; Siap Jual</strong>
+      <div style="flex: 1.4; min-width: 240px; font-size: 12px; color: var(--text-muted); padding-top: 18px;">
+        Rumus: <strong>(Target + PO Terbuka) &minus; Siap Jual</strong><br/>
+        SOP Tutup Gudang: <strong>${escapeHtml(cfg.target_tutup || 'H-10')} (Pay-As-Sold)</strong>
       </div>
     </div>
+
+    <div id="rst-summary" style="display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: var(--radius-md); background: var(--bg-surface-alt); border: 1px solid var(--border-color); margin-bottom: 12px; font-size: 12.5px;"></div>
 
     <div class="table-wrap" style="max-height: 240px; overflow-y: auto; margin-bottom: 12px;">
       <table class="table" style="font-size: 12.5px;">
         <thead>
           <tr>
             <th>Produk</th>
-            <th class="num">Siap Jual</th>
-            <th class="num">PO Terbuka</th>
-            <th class="num">Saran Pesan</th>
+            <th class="num">Ready</th>
+            <th class="num">PO</th>
+            <th class="num">Saran</th>
+            <th class="num">Est. HPP</th>
           </tr>
         </thead>
         <tbody id="rst-tbody"></tbody>
@@ -111,39 +95,53 @@ function openRestockModal(posisi, poMap, periodeId) {
     targetStokAman = target;
 
     const perluPesan = [];
+    let totalQty = 0;
+    let totalHpp = 0;
+
     const rowsHtml = posisi
       .filter((r) => r.aktif !== false)
       .map((r) => {
-        const poQty = poMap.get(r.produk_id) || 0;
-        const saran = Math.max(0, target + poQty - r.siap_jual);
-        if (saran > 0) perluPesan.push({ ...r, poQty, saran });
+        const saran = Math.max(0, target + r.stok_terpesan - r.siap_jual);
+        const estHpp = saran * (Number(r.hpp) || 0);
+        if (saran > 0) {
+          perluPesan.push({ ...r, saran, estHpp });
+          totalQty += saran;
+          totalHpp += estHpp;
+        }
         return `
           <tr>
             <td><strong>${escapeHtml(r.nama)}</strong><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(r.sku)}</div></td>
-            <td class="num">${r.siap_jual}</td>
-            <td class="num">${poQty}</td>
-            <td class="num">${saran > 0 ? `<span class="badge badge-warning">+${saran} pcs</span>` : `<span class="badge badge-success">Aman</span>`}</td>
+            <td class="num">${r.stok_ready}</td>
+            <td class="num">${r.stok_terpesan}</td>
+            <td class="num">${saran > 0 ? `<span class="badge badge-warning">+${saran}</span>` : `<span class="badge badge-success">Aman</span>`}</td>
+            <td class="num">${saran > 0 ? formatRupiah(estHpp) : '-'}</td>
           </tr>
         `;
       })
       .join('');
 
     bodyEl.querySelector('#rst-tbody').innerHTML =
-      rowsHtml || `<tr><td colspan="4" style="text-align:center;color:var(--text-muted);">Belum ada produk aktif.</td></tr>`;
+      rowsHtml || `<tr><td colspan="5" style="text-align:center;color:var(--text-muted);">Belum ada produk aktif.</td></tr>`;
+
+    bodyEl.querySelector('#rst-summary').innerHTML = `
+      <span>Total Saran Restock: <strong>${totalQty} pcs</strong></span>
+      <span>Estimasi Modal HPP: <strong>${formatRupiah(totalHpp)}</strong></span>
+    `;
 
     const lines = [
       `*ORDER RESTOCK SUPPLIER — ${getPeriodeLabel(periodeId).toUpperCase()}*`,
-      `Mohon bantuannya untuk menyiapkan stok berikut:`,
+      `Mohon bantuannya menyiapkan stok (skema ${cfg.target_tutup || 'H-10'} Pay-As-Sold):`,
       `--------------------------------`
     ];
     if (perluPesan.length === 0) {
       lines.push(`Semua stok saat ini masih aman di atas target (${target} pcs).`);
     } else {
       perluPesan.forEach((it, idx) => {
-        lines.push(`${idx + 1}. *${it.nama}* (${it.sku}) — *${it.saran} pcs*`);
+        lines.push(`${idx + 1}. *${it.nama}* (${it.sku}) — *${it.saran} pcs* (Est. HPP ${formatRupiah(it.estHpp)})`);
       });
+      lines.push(`--------------------------------`);
+      lines.push(`Total: *${totalQty} pcs* | Estimasi HPP: *${formatRupiah(totalHpp)}*`);
     }
-    lines.push(`--------------------------------`);
     lines.push(`Terima kasih.`);
     bodyEl.querySelector('#rst-wa-text').value = lines.join('\n');
   }
@@ -178,9 +176,6 @@ function openRestockModal(posisi, poMap, periodeId) {
   });
 }
 
-/**
- * Modal catat mutasi stok multi-varian sekaligus
- */
 function openMutasiModal(onSaved = () => {}, preselectProdukId = null) {
   const produkAktif = db.produk.filter((p) => p.aktif !== false);
   const bodyEl = document.createElement('div');
@@ -197,7 +192,7 @@ function openMutasiModal(onSaved = () => {}, preselectProdukId = null) {
       </div>
       <div class="form-group">
         <label class="form-label" for="mut-catatan">Catatan Umum</label>
-        <input id="mut-catatan" class="input" type="text" placeholder="Contoh: Barang masuk batch 2 / koreksi" />
+        <input id="mut-catatan" class="input" type="text" placeholder="Contoh: Barang masuk batch 2 / retur H-10" />
       </div>
     </div>
 
@@ -275,12 +270,12 @@ function openMutasiModal(onSaved = () => {}, preselectProdukId = null) {
 export async function render(container) {
   const periodeId = getActivePeriodeId();
   const posisi = getPosisiStok(periodeId);
-  const poMap = getPoTerbukaMap(periodeId);
 
   const totalSiapJual = posisi.reduce((a, r) => a + r.siap_jual, 0);
+  const totalTerpesan = posisi.reduce((a, r) => a + r.stok_terpesan, 0);
+  const totalReady = posisi.reduce((a, r) => a + r.stok_ready, 0);
   const totalDititip = posisi.reduce((a, r) => a + r.dititip, 0);
-  const totalTerjual = posisi.reduce((a, r) => a + r.terjual + r.terjual_toko, 0);
-  const totalMenipis = posisi.filter((r) => r.aktif !== false && r.siap_jual <= 10).length;
+  const totalKloter = posisi.filter((r) => r.aktif !== false && r.stok_ready < 0).length;
 
   const q = searchQuery.toLowerCase();
   const filteredPosisi = posisi.filter((r) => {
@@ -291,9 +286,10 @@ export async function render(container) {
       (r.kategori || '').toLowerCase().includes(q);
     const matchKondisi =
       filterKondisi === 'semua' ||
-      (filterKondisi === 'habis' && r.siap_jual <= 0) ||
-      (filterKondisi === 'menipis' && r.siap_jual > 0 && r.siap_jual <= 10) ||
-      (filterKondisi === 'aman' && r.siap_jual > 10);
+      (filterKondisi === 'kloter' && r.stok_ready < 0) ||
+      (filterKondisi === 'habis' && r.stok_ready <= 0) ||
+      (filterKondisi === 'menipis' && r.stok_ready > 0 && r.stok_ready <= 10) ||
+      (filterKondisi === 'aman' && r.stok_ready > 10);
     return matchQ && matchKondisi;
   });
 
@@ -312,48 +308,48 @@ export async function render(container) {
   });
 
   container.innerHTML = `
-    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--success-soft), rgba(16,185,129,0.28)); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px;">
+        <div style="width: 42px; height: 42px; border-radius: 12px; background: var(--success-soft); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
         </div>
         <div>
-          <div class="kpi-label" style="font-size: 11px;">Siap Jual</div>
-          <div class="kpi-value" style="font-size: 20px; margin-top: 2px;">${totalSiapJual} pcs</div>
-          <div class="kpi-sub" style="font-size: 11px; margin-top: 1px;">Stok gudang aktif</div>
+          <div class="kpi-label">Stok Ready</div>
+          <div class="kpi-value">${totalReady} pcs</div>
+          <div class="kpi-sub">Gudang (${totalSiapJual}) &minus; PO (${totalTerpesan})</div>
         </div>
       </div>
 
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--info-soft), rgba(56,189,248,0.28)); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);">
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px;">
+        <div style="width: 42px; height: 42px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg>
+        </div>
+        <div>
+          <div class="kpi-label">PO Terbuka</div>
+          <div class="kpi-value">${totalTerpesan} pcs</div>
+          <div class="kpi-sub">Komitmen pesanan aktif</div>
+        </div>
+      </div>
+
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px;">
+        <div style="width: 42px; height: 42px; border-radius: 12px; background: var(--info-soft); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         </div>
         <div>
-          <div class="kpi-label" style="font-size: 11px;">Dititip di Toko</div>
-          <div class="kpi-value" style="font-size: 20px; margin-top: 2px;">${totalDititip} pcs</div>
-          <div class="kpi-sub" style="font-size: 11px; margin-top: 1px;">Stok konsinyasi berjalan</div>
+          <div class="kpi-label">Dititip di Toko</div>
+          <div class="kpi-value">${totalDititip} pcs</div>
+          <div class="kpi-sub">Pantau sweep H-15</div>
         </div>
       </div>
 
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--accent-soft), rgba(245,158,11,0.28)); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+      <div class="kpi-card" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px;">
+        <div style="width: 42px; height: 42px; border-radius: 12px; background: var(--warning-soft); color: var(--warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
         </div>
         <div>
-          <div class="kpi-label" style="font-size: 11px;">Total Terjual</div>
-          <div class="kpi-value" style="font-size: 20px; margin-top: 2px;">${totalTerjual} pcs</div>
-          <div class="kpi-sub" style="font-size: 11px; margin-top: 1px;">Reseller, Walk-in &amp; Toko</div>
-        </div>
-      </div>
-
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--warning-soft), rgba(245,158,11,0.28)); color: var(--warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        </div>
-        <div>
-          <div class="kpi-label" style="font-size: 11px;">Stok Menipis (&le;10)</div>
-          <div class="kpi-value" style="font-size: 20px; margin-top: 2px;">${totalMenipis} SKU</div>
-          <div class="kpi-sub" style="font-size: 11px; margin-top: 1px;">Perlu cek restock</div>
+          <div class="kpi-label">Menunggu Kloter</div>
+          <div class="kpi-value">${totalKloter} SKU</div>
+          <div class="kpi-sub">Stok Ready &lt; 0</div>
         </div>
       </div>
     </div>
@@ -362,31 +358,22 @@ export async function render(container) {
       <div class="toolbar no-print" style="flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--border-color); margin-bottom: 14px;">
         <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
           <div style="position: relative; flex: 1; min-width: 240px; max-width: 380px;">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; color: var(--text-muted); pointer-events: none;"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <input id="stok-search" class="input" type="search" placeholder="Cari SKU, produk, atau catatan..." value="${escapeHtml(searchQuery)}" style="padding-left: 34px; font-size: 13px;" />
+            <input id="stok-search" class="input" type="search" placeholder="Cari SKU, produk, atau catatan..." value="${escapeHtml(searchQuery)}" style="font-size: 13px;" />
           </div>
           <div class="toolbar-group">
-            <button id="btn-stok-restock" class="btn btn-sm" type="button" style="font-size: 12px; gap: 6px; padding: 7px 12px;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
-              Hitung Restock
-            </button>
-            <button id="btn-stok-print" class="btn btn-sm" type="button" style="font-size: 12px; gap: 6px; padding: 7px 12px;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 14px; height: 14px;"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-              Cetak Stok
-            </button>
-            <button id="btn-stok-add" class="btn btn-primary btn-sm" type="button" style="font-size: 12px; gap: 6px; padding: 7px 14px;">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="width: 14px; height: 14px;"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-              Catat Mutasi
-            </button>
+            <button id="btn-stok-restock" class="btn btn-sm" type="button">Hitung Restock</button>
+            <button id="btn-stok-print" class="btn btn-sm" type="button">Cetak Stok</button>
+            <button id="btn-stok-add" class="btn btn-primary btn-sm" type="button">+ Catat Mutasi</button>
           </div>
         </div>
 
         <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
           <select id="stok-filter-kondisi" class="select-compact" style="font-size: 12px;">
             <option value="semua" ${filterKondisi === 'semua' ? 'selected' : ''}>Semua Kondisi</option>
-            <option value="aman" ${filterKondisi === 'aman' ? 'selected' : ''}>Stok Aman (&gt;10)</option>
+            <option value="kloter" ${filterKondisi === 'kloter' ? 'selected' : ''}>Menunggu Kloter (Ready &lt; 0)</option>
+            <option value="aman" ${filterKondisi === 'aman' ? 'selected' : ''}>Stok Ready Aman (&gt;10)</option>
             <option value="menipis" ${filterKondisi === 'menipis' ? 'selected' : ''}>Menipis (1–10)</option>
-            <option value="habis" ${filterKondisi === 'habis' ? 'selected' : ''}>Habis (0)</option>
+            <option value="habis" ${filterKondisi === 'habis' ? 'selected' : ''}>Habis (&le;0)</option>
           </select>
           <span style="margin-left: auto; font-size: 12px; color: var(--text-muted);">
             Periode: <strong>${escapeHtml(getPeriodeLabel(periodeId))}</strong>
@@ -394,19 +381,19 @@ export async function render(container) {
         </div>
       </div>
 
-      <h3 style="margin: 0 0 10px; font-size: 14px; font-weight: 700;">Posisi Stok Siap Jual</h3>
+      <h3 style="margin: 0 0 10px; font-size: 14px; font-weight: 700;">Posisi Stok Gudang &amp; Ready</h3>
       <div class="table-wrap" style="margin-bottom: 22px;">
         <table class="table" style="font-size: 12.5px;">
           <thead>
             <tr>
-              <th style="padding: 9px 10px;">Produk</th>
-              <th style="padding: 9px 8px;">SKU</th>
-              <th class="num" style="padding: 9px 8px;">Masuk</th>
-              <th class="num" style="padding: 9px 8px;">Dititip</th>
-              <th class="num" style="padding: 9px 8px;">Terjual</th>
-              <th class="num" style="padding: 9px 8px;">PO Terbuka</th>
-              <th class="num" style="padding: 9px 8px;">Siap Jual</th>
-              <th class="no-print" style="text-align: right; padding: 9px 10px;">Aksi</th>
+              <th>Produk</th>
+              <th>SKU</th>
+              <th class="num">Gudang</th>
+              <th class="num">Dititip</th>
+              <th class="num">PO Terbuka</th>
+              <th class="num">Stok Ready</th>
+              <th>Status</th>
+              <th class="no-print" style="text-align: right;">Aksi</th>
             </tr>
           </thead>
           <tbody>
@@ -415,24 +402,23 @@ export async function render(container) {
                 ? `<tr><td colspan="8" style="text-align: center; padding: 26px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</td></tr>`
                 : filteredPosisi
                     .map((r) => {
-                      const badge = r.siap_jual <= 0 ? 'badge-danger' : r.siap_jual <= 10 ? 'badge-warning' : 'badge-success';
-                      const poQty = poMap.get(r.produk_id) || 0;
+                      const isKloter = r.stok_ready < 0;
+                      const badge = isKloter ? 'badge-danger' : r.stok_ready <= 10 ? 'badge-warning' : 'badge-success';
+                      const statusLabel = isKloter ? 'menunggu_kloter' : r.stok_ready <= 10 ? 'Menipis' : 'Ready';
                       return `
                         <tr>
-                          <td style="padding: 10px;">
+                          <td>
                             <strong>${escapeHtml(r.nama)}</strong>
                             <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(r.kategori || '-')} · ${escapeHtml(r.gramasi || '-')}</div>
                           </td>
-                          <td style="padding: 10px 8px;">
-                            <code style="padding: 2px 6px; border-radius: 5px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); font-size: 11px; font-weight: 600;">${escapeHtml(r.sku)}</code>
-                          </td>
-                          <td class="num" style="padding: 10px 8px;">${r.stok_masuk}</td>
-                          <td class="num" style="padding: 10px 8px;">${r.dititip}</td>
-                          <td class="num" style="padding: 10px 8px;">${r.terjual + r.terjual_toko}</td>
-                          <td class="num" style="padding: 10px 8px;">${poQty > 0 ? `<span class="badge badge-info">${poQty} pcs</span>` : '-'}</td>
-                          <td class="num" style="padding: 10px 8px;"><span class="badge ${badge}">${r.siap_jual} pcs</span></td>
-                          <td class="no-print" style="text-align: right; padding: 10px;">
-                            <button type="button" class="btn btn-sm" data-quick-mut="${r.produk_id}" style="padding: 5px 10px; font-size: 11.5px;">+ Mutasi</button>
+                          <td><code>${escapeHtml(r.sku)}</code></td>
+                          <td class="num">${r.siap_jual}</td>
+                          <td class="num">${r.dititip}</td>
+                          <td class="num">${r.stok_terpesan > 0 ? `<span class="badge badge-info">${r.stok_terpesan}</span>` : '-'}</td>
+                          <td class="num"><strong>${r.stok_ready} pcs</strong></td>
+                          <td><span class="badge ${badge}">${statusLabel}</span></td>
+                          <td class="no-print" style="text-align: right;">
+                            <button type="button" class="btn btn-sm" data-quick-mut="${r.produk_id}">+ Mutasi</button>
                           </td>
                         </tr>
                       `;
@@ -452,9 +438,9 @@ export async function render(container) {
               (j) => `<option value="${j}" ${filterJenis === j ? 'selected' : ''}>${escapeHtml(MUTASI_LABEL[j]?.label || j)}</option>`
             ).join('')}
           </select>
-          <input id="stok-date-from" class="select-compact" type="date" value="${escapeHtml(filterDateFrom)}" title="Dari tanggal" style="font-size: 12px;" />
-          <input id="stok-date-to" class="select-compact" type="date" value="${escapeHtml(filterDateTo)}" title="Sampai tanggal" style="font-size: 12px;" />
-          <button id="btn-stok-reset-filter" type="button" class="btn btn-sm" style="font-size: 11.5px;">Reset Filter</button>
+          <input id="stok-date-from" class="select-compact" type="date" value="${escapeHtml(filterDateFrom)}" style="font-size: 12px;" />
+          <input id="stok-date-to" class="select-compact" type="date" value="${escapeHtml(filterDateTo)}" style="font-size: 12px;" />
+          <button id="btn-stok-reset-filter" type="button" class="btn btn-sm">Reset Filter</button>
         </div>
       </div>
 
@@ -462,11 +448,11 @@ export async function render(container) {
         <table class="table" style="font-size: 12.5px;">
           <thead>
             <tr>
-              <th style="padding: 9px 10px;">Tanggal</th>
-              <th style="padding: 9px 8px;">Produk</th>
-              <th style="padding: 9px 8px;">Jenis Mutasi</th>
-              <th class="num" style="padding: 9px 8px;">Qty</th>
-              <th style="padding: 9px 10px;">Catatan</th>
+              <th>Tanggal</th>
+              <th>Produk</th>
+              <th>Jenis Mutasi</th>
+              <th class="num">Qty</th>
+              <th>Catatan</th>
             </tr>
           </thead>
           <tbody>
@@ -479,14 +465,14 @@ export async function render(container) {
                       const meta = MUTASI_LABEL[m.jenis_mutasi] || { label: m.jenis_mutasi, badge: 'badge-neutral', sign: '' };
                       return `
                         <tr>
-                          <td style="white-space: nowrap; padding: 10px;">${escapeHtml(formatTanggal(m.created_at))}</td>
-                          <td style="padding: 10px 8px;">
+                          <td style="white-space: nowrap;">${escapeHtml(formatTanggal(m.created_at))}</td>
+                          <td>
                             <strong>${escapeHtml(p?.nama || m.produk_id)}</strong>
                             <div style="font-size: 11px; color: var(--text-muted);">${escapeHtml(p?.sku || '')}</div>
                           </td>
-                          <td style="padding: 10px 8px;"><span class="badge ${meta.badge}">${escapeHtml(meta.label)}</span></td>
-                          <td class="num" style="padding: 10px 8px;"><strong>${meta.sign}${Number(m.qty) || 0}</strong></td>
-                          <td style="padding: 10px; color: var(--text-secondary);">${escapeHtml(m.catatan || '-')}</td>
+                          <td><span class="badge ${meta.badge}">${escapeHtml(meta.label)}</span></td>
+                          <td class="num"><strong>${meta.sign}${Number(m.qty) || 0}</strong></td>
+                          <td style="color: var(--text-secondary);">${escapeHtml(m.catatan || '-')}</td>
                         </tr>
                       `;
                     })
@@ -502,27 +488,22 @@ export async function render(container) {
     searchQuery = e.target.value;
     render(container);
   });
-
   container.querySelector('#stok-filter-kondisi').addEventListener('change', (e) => {
     filterKondisi = e.target.value;
     render(container);
   });
-
   container.querySelector('#stok-filter-jenis').addEventListener('change', (e) => {
     filterJenis = e.target.value;
     render(container);
   });
-
   container.querySelector('#stok-date-from').addEventListener('change', (e) => {
     filterDateFrom = e.target.value;
     render(container);
   });
-
   container.querySelector('#stok-date-to').addEventListener('change', (e) => {
     filterDateTo = e.target.value;
     render(container);
   });
-
   container.querySelector('#btn-stok-reset-filter').addEventListener('click', () => {
     searchQuery = '';
     filterJenis = 'semua';
@@ -532,7 +513,7 @@ export async function render(container) {
     render(container);
   });
 
-  container.querySelector('#btn-stok-restock').addEventListener('click', () => openRestockModal(posisi, poMap, periodeId));
+  container.querySelector('#btn-stok-restock').addEventListener('click', () => openRestockModal(posisi, periodeId));
   container.querySelector('#btn-stok-print').addEventListener('click', () => window.print());
   container.querySelector('#btn-stok-add').addEventListener('click', () => openMutasiModal(() => render(container)));
 
