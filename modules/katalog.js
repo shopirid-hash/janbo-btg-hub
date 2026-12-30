@@ -607,7 +607,8 @@ export async function render(container) {
       <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(225px, 1fr)); gap: 14px;">
         ${
           filtered.length === 0
-                : filtered
+            ? `<div style="grid-column: 1 / -1; text-align: center; padding: 32px; color: var(--text-muted);">Tidak ada produk yang sesuai filter.</div>`
+            : filtered
                 .map((p) => {
                   const hp = getHargaSafe(p.id, periodeId);
                   const isAktif = p.aktif !== false;
