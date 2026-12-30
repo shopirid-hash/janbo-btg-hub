@@ -10,6 +10,7 @@ import {
   getActivePeriodeConfig,
   getPosisiStok,
   createMutasiBatch,
+  escapeHtml,
   formatRupiah,
   formatTanggal,
   openModal,
@@ -33,15 +34,6 @@ const MUTASI_LABEL = {
   Terjual: { label: 'Terjual', badge: 'badge-warning', sign: '−' },
   retur_supplier: { label: 'Retur Supplier', badge: 'badge-danger', sign: '−' }
 };
-
-function escapeHtml(str) {
-  return String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 function getPeriodeLabel(periodeId) {
   const p = db.periode.find((item) => item.id === periodeId);
