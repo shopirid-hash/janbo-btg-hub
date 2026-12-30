@@ -18,6 +18,8 @@ export const JENIS_MUTASI_BAKU = [
   'Terjual_Toko',
   'Terjual',
   'retur_supplier'
+];
+
 const STORAGE_KEY = 'janbo_btg_preview_db_v3';
 const THEME_KEY = 'janbo_btg_theme';
 
