@@ -799,6 +799,42 @@ export async function opnameTarikH15({ titipan_item_id, qty_terjual, qty_retur }
   const titipan = db.titipan.find((t) => t.id === item.titipan_id);
   const tj = Number(qty_terjual) || 0;
   const rt = Number(qty_retur) || 0;
+  if (tj < 0 || rt < 0) throw new Error('Jumlah terjual/retur tidak boleh negatif.');
+
+  const deltaTerjual = tj - (Number(item.qty_terjual) || 0);
+  const deltaRetur = rt - (Number(item.qty_retur) || 0);
+  item.qty_terjual = tj;
+  item.qty_retur = rt;
+
+  const now = new Date().toISOString();
+  const periodeId = titipan?.periode_id || getActivePeriodeId();
+  if (deltaTerjual !== 0) {
+    db.mutasi_stok.unshift({
+      id: uid('mut'),
+      periode_id: periodeId,
+      produk_id: item.produk_id,
+      jenis_mutasi: 'Terjual_Toko',
+      qty: Math.abs(deltaTerjual),
+      catatan: `Opname H-15 ${titipan?.nomor_surat || ''}`.trim(),
+      created_at: now
+    });
+  }
+  if (deltaRetur !== 0) {
+    db.mutasi_stok.unshift({
+      id: uid('mut'),
+      periode_id: periodeId,
+      produk_id: item.produk_id,
+      jenis_mutasi: 'Retur_Toko',
+      qty: Math.abs(deltaRetur),
+      catatan: `Tarik H-15 ${titipan?.nomor_surat || ''}`.trim(),
+      created_at: now
+    });
+  }
+
+  saveDB();
+  return item;
+}
+
 export async function uploadMedia(file, folder = 'umum') {
   if (!file) return '';
   if (!IS_PREVIEW && supabaseClient) {
