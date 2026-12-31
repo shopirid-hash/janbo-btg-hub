@@ -427,6 +427,14 @@ export function getPengaturanToko() {
 export function savePengaturanToko(payload) {
   db.pengaturan_toko = { ...db.pengaturan_toko, ...payload, updated_at: new Date().toISOString() };
   saveDB();
+  if (!IS_PREVIEW && supabaseClient) {
+    supabaseClient
+      .from('pengaturan_toko')
+      .upsert({ id: db.pengaturan_toko.id, ...payload, updated_at: db.pengaturan_toko.updated_at })
+      .then(({ error }) => {
+        if (error) console.error('Gagal sync pengaturan_toko:', error);
+      });
+  }
   return db.pengaturan_toko;
 }
 
@@ -570,6 +578,14 @@ export function createMutasiBatch(items = [], periodeId = getActivePeriodeId()) 
       return rec;
     });
   saveDB();
+  if (!IS_PREVIEW && supabaseClient && created.length) {
+    supabaseClient
+      .from('mutasi_stok')
+      .insert(created)
+      .then(({ error }) => {
+        if (error) console.error('Gagal insert mutasi_stok ke Supabase:', error);
+      });
+  }
   return created;
 }
 
@@ -588,6 +604,14 @@ export function addOrderItems(rekapId, items = []) {
       return rec;
     });
   saveDB();
+  if (!IS_PREVIEW && supabaseClient && created.length) {
+    supabaseClient
+      .from('rekap_order_item')
+      .insert(created)
+      .then(({ error }) => {
+        if (error) console.error('Gagal insert rekap_order_item ke Supabase:', error);
+      });
+  }
   return created;
 }
 
@@ -604,18 +628,21 @@ export function createTitipanBatch(header, items = []) {
   };
   db.titipan.unshift(titipan);
 
+  const titipanItems = [];
   const mutasiBatch = [];
   for (const it of items) {
     const qty = Number(it.qty) || 0;
     if (!it.produk_id || qty <= 0) continue;
-    db.titipan_item.push({
+    const ti = {
       id: uid('ti'),
       titipan_id: tipId,
       produk_id: it.produk_id,
       qty_titip: qty,
       qty_terjual: 0,
       qty_retur: 0
-    });
+    };
+    db.titipan_item.push(ti);
+    titipanItems.push(ti);
     mutasiBatch.push({
       produk_id: it.produk_id,
       jenis_mutasi: 'Titip_Toko',
@@ -623,12 +650,45 @@ export function createTitipanBatch(header, items = []) {
       catatan: `Surat ${titipan.nomor_surat}`
     });
   }
+
+  if (!IS_PREVIEW && supabaseClient) {
+    supabaseClient
+      .from('titipan')
+      .insert(titipan)
+      .then(({ error }) => {
+        if (error) {
+          console.error('Gagal insert titipan:', error);
+          return;
+        }
+        if (titipanItems.length) {
+          supabaseClient
+            .from('titipan_item')
+            .insert(titipanItems)
+            .then(({ error: itemErr }) => {
+              if (itemErr) console.error('Gagal insert titipan_item:', itemErr);
+            });
+        }
+      });
+  }
+
   if (mutasiBatch.length) createMutasiBatch(mutasiBatch, titipan.periode_id);
   else saveDB();
   return titipan;
 }
 
 export async function konversiRekapKeNota({ rekap_id, item_ids, nomor_nota }) {
+  if (!IS_PREVIEW && supabaseClient) {
+    const { data, error } = await supabaseClient.rpc('rpc_konversi_rekap_ke_nota', {
+      p_rekap_id: rekap_id,
+      p_item_ids: item_ids,
+      p_nomor_nota: nomor_nota || null,
+      p_idempotency_key: generateIdempotencyKey('konversi')
+    });
+    if (error) throw new Error(error.message || 'Gagal konversi PO ke nota di server.');
+    await syncFromSupabase();
+    return data;
+  }
+
   const rekap = db.rekap_order.find((r) => r.id === rekap_id);
   if (!rekap) throw new Error('Rekap order tidak ditemukan.');
   const items = db.rekap_order_item.filter((i) => i.rekap_order_id === rekap_id && item_ids.includes(i.id));
@@ -678,6 +738,19 @@ export async function konversiRekapKeNota({ rekap_id, item_ids, nomor_nota }) {
 }
 
 export async function terimaPembayaran({ nota_id, akun_id, nominal, keterangan = '' }) {
+  if (!IS_PREVIEW && supabaseClient) {
+    const { data, error } = await supabaseClient.rpc('rpc_terima_pembayaran', {
+      p_nota_id: nota_id,
+      p_akun_id: akun_id,
+      p_nominal: Number(nominal) || 0,
+      p_keterangan: keterangan || '',
+      p_idempotency_key: generateIdempotencyKey('bayar')
+    });
+    if (error) throw new Error(error.message || 'Gagal mencatat pembayaran di server.');
+    await syncFromSupabase();
+    return data;
+  }
+
   const nota = db.nota.find((n) => n.id === nota_id);
   if (!nota) throw new Error('Nota tidak ditemukan.');
   const nom = Number(nominal) || 0;
@@ -709,24 +782,36 @@ export async function terimaPembayaran({ nota_id, akun_id, nominal, keterangan =
 }
 
 export async function opnameTarikH15({ titipan_item_id, qty_terjual, qty_retur }) {
+  if (!IS_PREVIEW && supabaseClient) {
+    const { data, error } = await supabaseClient.rpc('rpc_opname_tarik_h15', {
+      p_titipan_item_id: titipan_item_id,
+      p_qty_terjual: Number(qty_terjual) || 0,
+      p_qty_retur: Number(qty_retur) || 0,
+      p_idempotency_key: generateIdempotencyKey('opname')
+    });
+    if (error) throw new Error(error.message || 'Gagal menyimpan opname H-15 di server.');
+    await syncFromSupabase();
+    return data;
+  }
+
   const item = db.titipan_item.find((i) => i.id === titipan_item_id);
   if (!item) throw new Error('Item titipan tidak ditemukan.');
   const titipan = db.titipan.find((t) => t.id === item.titipan_id);
   const tj = Number(qty_terjual) || 0;
   const rt = Number(qty_retur) || 0;
-  item.qty_terjual = tj;
-  item.qty_retur = rt;
-
-  const batch = [];
-  if (tj > 0) batch.push({ produk_id: item.produk_id, jenis_mutasi: 'Terjual_Toko', qty: tj, catatan: `Opname ${titipan?.nomor_surat || ''}` });
-  if (rt > 0) batch.push({ produk_id: item.produk_id, jenis_mutasi: 'Retur_Toko', qty: rt, catatan: `Retur ${titipan?.nomor_surat || ''}` });
-  if (batch.length) createMutasiBatch(batch, titipan?.periode_id);
-  else saveDB();
-  return item;
-}
-
-export async function uploadMedia(file) {
+export async function uploadMedia(file, folder = 'umum') {
   if (!file) return '';
+  if (!IS_PREVIEW && supabaseClient) {
+    const ext = (file.name || 'png').split('.').pop();
+    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+    const { error } = await supabaseClient.storage.from('janbo-media').upload(path, file, {
+      cacheControl: '3600',
+      upsert: false
+    });
+    if (error) throw new Error(error.message || 'Gagal mengunggah gambar ke Storage.');
+    const { data } = supabaseClient.storage.from('janbo-media').getPublicUrl(path);
+    return data?.publicUrl || '';
+  }
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result));
@@ -766,5 +851,13 @@ export function saveSnapshotPeriode(payload) {
   if (idx >= 0) db.tutup_musim_snapshot[idx] = rec;
   else db.tutup_musim_snapshot.unshift(rec);
   saveDB();
+  if (!IS_PREVIEW && supabaseClient) {
+    supabaseClient
+      .from('tutup_musim_snapshot')
+      .upsert(rec)
+      .then(({ error }) => {
+        if (error) console.error('Gagal sync tutup_musim_snapshot:', error);
+      });
+  }
   return rec;
 }
