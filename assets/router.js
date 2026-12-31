@@ -13,6 +13,7 @@ import {
   closeModal,
   toast,
   escapeHtml,
+  syncFromSupabase,
   IS_PREVIEW
 } from './store.js';
 
@@ -266,9 +267,9 @@ function handleThemeToggle(event) {
 }
 
 /**
- * Inisialisasi shell aplikasi, state collapse sidebar, event global, dan route awal.
+ * Inisialisasi shell aplikasi, state collapse sidebar, sync Supabase opsional, dan route awal.
  */
-function initShell() {
+async function initShell() {
   applyTheme(getSavedTheme());
   syncBrandUI();
   syncPeriodeSelector();
@@ -338,6 +339,17 @@ function initShell() {
     if (hash !== currentRoute) navigate(hash);
   });
   window.addEventListener('resize', updateActivePill);
+
+  // Jika mode produksi (IS_PREVIEW = false), sinkronkan data dari Supabase terlebih dahulu
+  if (!IS_PREVIEW) {
+    const res = await syncFromSupabase();
+    if (res?.ok) {
+      syncBrandUI();
+      syncPeriodeSelector();
+    } else if (res?.error) {
+      toast(res.error, 'warning');
+    }
+  }
 
   const initialRoute = window.location.hash.replace('#', '') || 'dashboard';
   navigate(initialRoute);
