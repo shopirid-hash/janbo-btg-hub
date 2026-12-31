@@ -726,28 +726,6 @@ export async function render(container, ctx = {}) {
     render(container, ctx);
   });
 
-  // Event Proses Nota + Live Summary
-  function updateKvSummary() {
-    const summaryEl = container.querySelector('#kv-live-summary');
-    if (!summaryEl) return;
-    const checkedIds = Array.from(container.querySelectorAll('.kv-check:checked')).map((c) => c.value);
-    const items = (db.rekap_order_item || []).filter((it) => checkedIds.includes(it.id));
-    const totalQty = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
-    const isResellerTier = totalQty >= 10;
-    const estTotal = items.reduce((a, it) => {
-      const hp = getHargaPeriode(it.produk_id, periodeId);
-      return a + (Number(it.qty) || 0) * (isResellerTier ? hp.harga_reseller : hp.harga_ecer);
-    }, 0);
-    summaryEl.innerHTML = items.length
-      ? `Terpilih: <strong>${totalQty} pcs</strong> &middot; Tier: <strong>${isResellerTier ? 'Reseller' : 'Ecer'}</strong> &middot; Est. Total: <strong>${formatRupiah(estTotal)}</strong>`
-      : 'Belum ada item dipilih.';
-  }
-
-  container.querySelectorAll('.kv-check').forEach((chk) => {
-    chk.addEventListener('change', updateKvSummary);
-  });
-  updateKvSummary();
-
   container.querySelector('#kv-select-ro')?.addEventListener('change', (e) => {
     selectedRekapIdForKonversi = e.target.value;
     render(container, ctx);
