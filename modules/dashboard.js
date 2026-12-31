@@ -19,12 +19,12 @@ import {
 let activeDashTab = 'semua'; // 'semua' | 'operasional' | 'audit'
 
 function getPeriodeLabel(periodeId) {
-  const p = db.periode.find((item) => item.id === periodeId);
+  const p = (db.periode || []).find((item) => item.id === periodeId);
   return p ? p.nama : periodeId;
 }
 
 function getProdukById(id) {
-  return db.produk.find((p) => p.id === id);
+  return (db.produk || []).find((p) => p.id === id);
 }
 
 /**
