@@ -1,6 +1,6 @@
 /* ==========================================================================
    JANBO_BTG — POS & DISTRIBUTION HUB
-   modules/dashboard.js (Dashboard Eksekutif, Switcher Pill & Audit 2024-2026)
+   modules/dashboard.js (Dashboard Eksekutif V66 Style & Audit 2024-2026)
    ========================================================================== */
 
 import {
@@ -81,56 +81,19 @@ export async function render(container, ctx = {}) {
   const totalHppHist = Math.max(0, totalOmzetHist - totalLabaHist);
   const hasNullOpex = snapshots.some((s) => s.total_opex === null || s.total_opex === undefined || s.total_opex === '');
 
+  // Persentase kesiapan stok untuk kartu goal amber ala V66
+  const totalPool = Math.max(1, totalSiapJual + totalDititip);
+  const readyPct = Math.min(100, Math.max(0, Math.round((Math.max(0, totalReady) / totalPool) * 100)));
+
+  // Data donut sederhana SVG (Ready vs Dititip vs Terpesan)
+  const donutTotal = Math.max(1, Math.max(0, totalReady) + Math.max(0, totalDititip) + Math.max(0, totalTerpesan));
+  const segReady = Math.round((Math.max(0, totalReady) / donutTotal) * 100);
+  const segDititip = Math.round((Math.max(0, totalDititip) / donutTotal) * 100);
+  const segPo = Math.max(0, 100 - segReady - segDititip);
+
   container.innerHTML = `
-    <!-- STRIP KPI UTAMA PERIODE AKTIF -->
-    <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));">
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--success-soft); color: var(--success); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
-        </div>
-        <div>
-          <div class="kpi-label">Stok Ready</div>
-          <div class="kpi-value">${totalReady} pcs</div>
-          <div class="kpi-sub">Gudang ${totalSiapJual} &minus; PO ${totalTerpesan}</div>
-        </div>
-      </div>
-
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--info-soft); color: var(--info); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-        </div>
-        <div>
-          <div class="kpi-label">Dititip di Toko</div>
-          <div class="kpi-value">${totalDititip} pcs</div>
-          <div class="kpi-sub">Target sweep: ${escapeHtml(cfg.target_sweep || 'H-15')}</div>
-        </div>
-      </div>
-
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-        </div>
-        <div>
-          <div class="kpi-label">Saldo Kas</div>
-          <div class="kpi-value">${formatRupiah(kas.saldoAkhir)}</div>
-          <div class="kpi-sub">Masuk ${formatRupiah(kas.totalMasuk)}</div>
-        </div>
-      </div>
-
-      <div class="kpi-card" style="display: flex; align-items: center; gap: 14px; padding: 14px 16px;">
-        <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--warning-soft); color: var(--warning); display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width: 20px; height: 20px;"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/></svg>
-        </div>
-        <div>
-          <div class="kpi-label">Piutang Nota</div>
-          <div class="kpi-value">${formatRupiah(piutang.sisaPiutang)}</div>
-          <div class="kpi-sub">${piutang.jumlahNota} nota periode ini</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- SWITCHER PILL MODERN + AKSI CEPAT -->
-    <div class="no-print" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 18px 0 14px;">
+    <!-- HEADER SWITCHER GAYA V66 + AKSI CEPAT -->
+    <div class="no-print" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;">
       <div style="display: inline-flex; padding: 4px; border-radius: 12px; background: var(--bg-surface-alt); border: 1px solid var(--border-color); gap: 4px; flex-wrap: wrap;">
         <button type="button" class="btn btn-sm ${activeDashTab === 'semua' ? 'btn-primary' : ''}" data-dash-tab="semua" style="border: none; box-shadow: none;">
           Ringkasan Lengkap
@@ -150,86 +113,78 @@ export async function render(container, ctx = {}) {
       </div>
     </div>
 
-    <div style="display: flex; flex-direction: column; gap: 20px;">
-      <!-- KARTU SOP & PARAMETER PERIODE AKTIF -->
-      <section class="card" style="padding: 16px 20px; border-radius: 16px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); display: ${activeDashTab === 'audit' ? 'none' : 'flex'}; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
-        <div>
-          <div style="font-weight: 800; font-size: 14px;">Parameter Operasional — ${escapeHtml(getPeriodeLabel(periodeId))}</div>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
-            Cashback: <strong>${escapeHtml(formatRupiah(cfg.nominal_cashback || 50000))}</strong> / ${cfg.ambang_cashback_pcs || 35} pcs &middot;
-            Packing: <strong>${escapeHtml(formatRupiah(cfg.tarif_packing || 3000))}</strong>/pcs &middot;
-            Ongkir Ref: <strong>${escapeHtml(formatRupiah(cfg.ongkir_ref || 5000))}</strong>/pcs
-          </div>
-        </div>
-        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <span class="badge badge-info">Sweep Toko: ${escapeHtml(cfg.target_sweep || 'H-15')}</span>
-          <span class="badge badge-warning">Tutup Gudang: ${escapeHtml(cfg.target_tutup || 'H-10')} (Sisa = 0)</span>
-          ${totalKloter > 0 ? `<span class="badge badge-danger">${totalKloter} SKU menunggu_kloter</span>` : `<span class="badge badge-success">Semua PO Aman</span>`}
-        </div>
-      </section>
-
-      <!-- BAGIAN OPERASIONAL & STOK (2 KOLOM) -->
-      <div style="display: ${activeDashTab === 'audit' ? 'none' : 'grid'}; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px;">
-        <!-- Panel Peringatan Stok & Menunggu Kloter -->
-        <section class="card" style="padding: 20px; border-radius: 16px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
-          <div class="card-header" style="margin-bottom: 12px;">
+    <div style="display: flex; flex-direction: column; gap: 18px;">
+      <!-- HERO ROW V66: KARTU SALDO/OMZET (KIRI) + KARTU TARGET AMBER (KANAN) -->
+      <div style="display: ${activeDashTab === 'audit' ? 'none' : 'grid'}; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
+        <!-- Kartu Hero Kiri: Saldo Kas & Tren Mini -->
+        <section class="card" style="padding: 20px; border-radius: 18px; grid-column: span 2; display: flex; flex-direction: column; justify-content: space-between; gap: 14px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap;">
             <div>
-              <h3 class="card-title" style="font-size: 15px; margin: 0;">Peringatan Stok &amp; Menunggu Kloter</h3>
-              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">SKU aktif dengan Stok Ready &le; 10 pcs</div>
+              <div class="kpi-label">Saldo Kas Berjalan — ${escapeHtml(getPeriodeLabel(periodeId))}</div>
+              <div style="font-size: 30px; font-weight: 800; letter-spacing: -0.02em; margin-top: 4px; font-variant-numeric: tabular-nums;">
+                ${formatRupiah(kas.saldoAkhir)}
+              </div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                Kas Masuk <strong>${formatRupiah(kas.totalMasuk)}</strong> &middot;
+                Piutang Nota <strong>${formatRupiah(piutang.sisaPiutang)}</strong> (${piutang.jumlahNota} nota)
+              </div>
             </div>
-            <button type="button" class="btn btn-sm no-print" data-go="stok">Lihat Stok</button>
+            <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+              <span class="badge badge-info">Sweep ${escapeHtml(cfg.target_sweep || 'H-15')}</span>
+              <span class="badge badge-warning">Tutup ${escapeHtml(cfg.target_tutup || 'H-10')}</span>
+            </div>
           </div>
-          <div class="table-wrap" style="border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden;">
-            <table class="table" style="font-size: 12.5px; margin: 0;">
-              <thead>
-                <tr>
-                  <th>Produk</th>
-                  <th class="num">Gudang</th>
-                  <th class="num">PO</th>
-                  <th class="num">Ready</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${
-                  peringatanStok.length === 0
-                    ? `<tr><td colspan="5" style="text-align: center; padding: 24px; color: var(--text-muted);">Semua stok aktif dalam kondisi aman.</td></tr>`
-                    : peringatanStok
-                        .map((r) => {
-                          const isKloter = r.stok_ready < 0;
-                          const badge = isKloter ? 'badge-danger' : 'badge-warning';
-                          const label = isKloter ? 'menunggu_kloter' : r.stok_ready === 0 ? 'Habis' : 'Menipis';
-                          return `
-                            <tr>
-                              <td><strong>${escapeHtml(r.nama)}</strong><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(r.sku)}</div></td>
-                              <td class="num">${r.siap_jual}</td>
-                              <td class="num">${r.stok_terpesan}</td>
-                              <td class="num"><strong>${r.stok_ready}</strong></td>
-                              <td><span class="badge ${badge}">${label}</span></td>
-                            </tr>
-                          `;
-                        })
-                        .join('')
-                }
-              </tbody>
-            </table>
+
+          <!-- Grafik Batang Mini Perbandingan Omzet Historis -->
+          <div style="display: grid; grid-template-columns: repeat(${Math.max(1, snapshots.length)}, 1fr); gap: 10px; align-items: end; height: 92px; padding-top: 8px; border-top: 1px dashed var(--border-color);">
+            ${snapshots
+              .map((s) => {
+                const pct = Math.max(18, Math.round(((Number(s.omzet) || 0) / maxOmzet) * 100));
+                return `
+                  <div style="display: flex; flex-direction: column; align-items: center; gap: 5px; height: 100%; justify-content: flex-end;">
+                    <div title="${escapeHtml(s.label)}: ${formatRupiah(s.omzet)}" style="width: 100%; max-width: 72px; height: ${pct}%; border-radius: 8px 8px 3px 3px; background: linear-gradient(180deg, var(--accent), rgba(245, 158, 11, 0.35));"></div>
+                    <span style="font-size: 10.5px; color: var(--text-muted); font-weight: 600; white-space: nowrap;">${escapeHtml((s.label || s.periode_id).replace('Ramadan ', ''))}</span>
+                  </div>
+                `;
+              })
+              .join('')}
           </div>
         </section>
 
-        <!-- Panel 5 Mutasi Terbaru -->
-        <section class="card" style="padding: 20px; border-radius: 16px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm);">
-          <div class="card-header" style="margin-bottom: 12px;">
+        <!-- Kartu Goal Kanan (Amber Glow Card ala V66) -->
+        <section style="padding: 20px; border-radius: 18px; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #1c1917; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; box-shadow: 0 12px 28px rgba(217, 119, 6, 0.25);">
+          <div>
+            <div style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; opacity: 0.85;">Rasio Stok Ready</div>
+            <div style="font-size: 40px; font-weight: 800; line-height: 1.05; margin-top: 6px; font-variant-numeric: tabular-nums;">
+              ${readyPct}%
+            </div>
+            <div style="font-size: 12.5px; font-weight: 600; margin-top: 4px; opacity: 0.9;">
+              ${totalReady} pcs ready dari ${totalSiapJual} gudang
+            </div>
+          </div>
+
+          <div style="padding-top: 10px; border-top: 1px solid rgba(28, 25, 23, 0.16); font-size: 12px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+            <span>Dititip: <strong>${totalDititip} pcs</strong></span>
+            <span>PO: <strong>${totalTerpesan} pcs</strong></span>
+          </div>
+        </section>
+      </div>
+
+      <!-- ROW TENGAH V66: 3 KOLOM (MUTASI TERBARU + DONUT KOMPOSISI + PANEL GELAP PERINGATAN STOK) -->
+      <div style="display: ${activeDashTab === 'audit' ? 'none' : 'grid'}; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px;">
+        <!-- Kolom 1: 5 Mutasi Stok Terbaru -->
+        <section class="card" style="padding: 18px; border-radius: 16px;">
+          <div class="card-header" style="margin-bottom: 10px;">
             <div>
-              <h3 class="card-title" style="font-size: 15px; margin: 0;">5 Mutasi Stok Terbaru</h3>
-              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Ledger append-only periode aktif</div>
+              <h3 class="card-title" style="font-size: 14.5px; margin: 0;">5 Mutasi Terbaru</h3>
+              <div style="font-size: 11.5px; color: var(--text-muted);">Ledger append-only</div>
             </div>
             <button type="button" class="btn btn-sm no-print" data-go="stok">Riwayat</button>
           </div>
           <div class="table-wrap" style="border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden;">
-            <table class="table" style="font-size: 12.5px; margin: 0;">
+            <table class="table" style="font-size: 12px; margin: 0;">
               <thead>
                 <tr>
-                  <th>Tanggal</th>
                   <th>Produk</th>
                   <th>Jenis</th>
                   <th class="num">Qty</th>
@@ -238,16 +193,15 @@ export async function render(container, ctx = {}) {
               <tbody>
                 ${
                   mutasiTerbaru.length === 0
-                    ? `<tr><td colspan="4" style="text-align: center; padding: 24px; color: var(--text-muted);">Belum ada mutasi pada periode ini.</td></tr>`
+                    ? `<tr><td colspan="3" style="text-align: center; padding: 20px; color: var(--text-muted);">Belum ada mutasi.</td></tr>`
                     : mutasiTerbaru
                         .map((m) => {
                           const p = getProdukById(m.produk_id);
                           const meta = MUTASI_META[m.jenis_mutasi] || { label: m.jenis_mutasi, badge: 'badge-neutral', sign: '' };
                           return `
                             <tr>
-                              <td style="white-space: nowrap; color: var(--text-secondary);">${escapeHtml(formatTanggal(m.created_at))}</td>
-                              <td><strong>${escapeHtml(p?.nama || m.produk_id)}</strong></td>
-                              <td><span class="badge ${meta.badge}">${escapeHtml(meta.label)}</span></td>
+                              <td><strong>${escapeHtml(p?.nama || m.produk_id)}</strong><div style="font-size:10.5px;color:var(--text-muted);">${escapeHtml(formatTanggal(m.created_at))}</div></td>
+                              <td><span class="badge ${meta.badge}" style="font-size:10px;">${escapeHtml(meta.label)}</span></td>
                               <td class="num"><strong>${meta.sign}${Number(m.qty) || 0}</strong></td>
                             </tr>
                           `;
@@ -258,10 +212,64 @@ export async function render(container, ctx = {}) {
             </table>
           </div>
         </section>
+
+        <!-- Kolom 2: Komposisi Stok (Donut SVG) -->
+        <section class="card" style="padding: 18px; border-radius: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+          <div>
+            <h3 class="card-title" style="font-size: 14.5px; margin: 0;">Komposisi Stok Aktif</h3>
+            <div style="font-size: 11.5px; color: var(--text-muted);">Cashback ${escapeHtml(formatRupiah(cfg.nominal_cashback || 50000))} / ${cfg.ambang_cashback_pcs || 35} pcs</div>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 18px; justify-content: center; flex-wrap: wrap;">
+            <svg viewBox="0 0 36 36" style="width: 116px; height: 116px; transform: rotate(-90deg);">
+              <circle cx="18" cy="18" r="15.915" fill="none" stroke="var(--bg-surface-alt)" stroke-width="4.2"></circle>
+              <circle cx="18" cy="18" r="15.915" fill="none" stroke="#10b981" stroke-width="4.2" stroke-dasharray="${segReady} ${100 - segReady}" stroke-dashoffset="0"></circle>
+              <circle cx="18" cy="18" r="15.915" fill="none" stroke="#0ea5e9" stroke-width="4.2" stroke-dasharray="${segDititip} ${100 - segDititip}" stroke-dashoffset="${-segReady}"></circle>
+              <circle cx="18" cy="18" r="15.915" fill="none" stroke="#f59e0b" stroke-width="4.2" stroke-dasharray="${segPo} ${100 - segPo}" stroke-dashoffset="${-(segReady + segDititip)}"></circle>
+            </svg>
+            <div style="display: flex; flex-direction: column; gap: 6px; font-size: 12px;">
+              <div><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#10b981;margin-right:6px;"></span>Ready: <strong>${totalReady} pcs</strong></div>
+              <div><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#0ea5e9;margin-right:6px;"></span>Dititip: <strong>${totalDititip} pcs</strong></div>
+              <div><span style="display:inline-block;width:9px;height:9px;border-radius:999px;background:#f59e0b;margin-right:6px;"></span>PO Terbuka: <strong>${totalTerpesan} pcs</strong></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Kolom 3: Panel Gelap Kontras Peringatan Stok (ala "Viewings today" V66) -->
+        <section style="padding: 18px; border-radius: 16px; background: #141210; color: #f7f2e8; border: 1px solid rgba(245, 158, 11, 0.22); display: flex; flex-direction: column; gap: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h3 style="margin: 0; font-size: 14.5px; color: #f7f2e8;">Peringatan Stok</h3>
+              <div style="font-size: 11px; color: #a89f91;">Ready &le; 10 pcs atau menunggu kloter</div>
+            </div>
+            ${totalKloter > 0 ? `<span class="badge badge-danger">${totalKloter} Kloter</span>` : `<span class="badge badge-success">Aman</span>`}
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 8px;">
+            ${
+              peringatanStok.length === 0
+                ? `<div style="font-size: 12px; color: #a89f91; padding: 14px 0;">Semua stok aktif dalam kondisi aman.</div>`
+                : peringatanStok
+                    .map((r) => {
+                      const isKloter = r.stok_ready < 0;
+                      return `
+                        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.08);">
+                          <div style="min-width: 0;">
+                            <div style="font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(r.nama)}</div>
+                            <div style="font-size: 10.5px; color: #a89f91;">Gudang ${r.siap_jual} &middot; PO ${r.stok_terpesan}</div>
+                          </div>
+                          <span class="badge ${isKloter ? 'badge-danger' : 'badge-warning'}">${r.stok_ready} pcs</span>
+                        </div>
+                      `;
+                    })
+                    .join('')
+            }
+          </div>
+        </section>
       </div>
 
       <!-- BAGIAN AUDIT & REKONSILIASI MULTI-PERIODE (2024-2026) -->
-      <section class="card" style="padding: 20px; border-radius: 16px; border: 1px solid var(--border-color); box-shadow: var(--shadow-sm); display: ${activeDashTab === 'operasional' ? 'none' : 'block'};">
+      <section class="card" style="padding: 20px; border-radius: 16px; display: ${activeDashTab === 'operasional' ? 'none' : 'block'};">
         <div class="card-header" style="margin-bottom: 14px; flex-wrap: wrap;">
           <div>
             <h3 class="card-title" style="font-size: 15.5px; margin: 0;">Rekonsiliasi Kinerja Multi-Periode (2024–2026)</h3>
@@ -286,8 +294,7 @@ export async function render(container, ctx = {}) {
             : ''
         }
 
-        <!-- Ringkasan 4 Kartu Konsolidasi Audit -->
-        <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); margin-bottom: 18px;">
+        <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); margin-bottom: 16px;">
           <div style="padding: 12px 14px; border-radius: 12px; background: var(--bg-surface-alt); border: 1px solid var(--border-color);">
             <div class="kpi-label">Omzet Bersih (24–26)</div>
             <div style="font-size: 17px; font-weight: 800; margin-top: 3px;">${formatRupiah(totalOmzetHist)}</div>
@@ -308,24 +315,6 @@ export async function render(container, ctx = {}) {
             <div style="font-size: 17px; font-weight: 800; margin-top: 3px; color: var(--text-muted);">Belum dicatat</div>
             <div style="font-size: 11px; color: var(--text-muted);">Guard zero-division aktif</div>
           </div>
-        </div>
-
-        <!-- Grafik Batang Perbandingan Omzet per Periode -->
-        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; padding: 14px; border-radius: 12px; background: var(--bg-surface-alt); border: 1px solid var(--border-color);">
-          ${snapshots
-            .map((s) => {
-              const pct = Math.max(4, Math.round(((Number(s.omzet) || 0) / maxOmzet) * 100));
-              return `
-                <div style="display: grid; grid-template-columns: 120px 1fr 125px; gap: 10px; align-items: center; font-size: 12.5px;">
-                  <strong>${escapeHtml(s.label || s.periode_id)}</strong>
-                  <div style="height: 12px; border-radius: 999px; background: var(--bg-surface-solid); border: 1px solid var(--border-color); overflow: hidden;">
-                    <div style="width: ${pct}%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #f59e0b);"></div>
-                  </div>
-                  <span style="text-align: right; font-variant-numeric: tabular-nums; font-weight: 600;">${formatRupiah(s.omzet)}</span>
-                </div>
-              `;
-            })
-            .join('')}
         </div>
 
         <div class="table-wrap" style="border: 1px solid var(--border-color); border-radius: 12px; overflow: hidden;">
