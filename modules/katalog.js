@@ -66,7 +66,7 @@ function upsertHargaPeriode(produkId, periodeId, { harga_ecer, harga_semi_grosir
 function openSharePricelistModal(produkList, periodeId) {
   const toko = getPengaturanToko() || {};
   const namaToko = toko.nama_toko || 'janbo_btg';
-  const tagline = toko.tagline || 'POS & Distribution Hub';
+  const tagline = toko.tagline || 'Purnama Butter Cookies · Batang';
   const periodeLabel = getPeriodeLabel(periodeId);
 
   const bodyEl = document.createElement('div');
@@ -82,7 +82,7 @@ function openSharePricelistModal(produkList, periodeId) {
 
     <div class="form-group">
       <label class="form-label" for="pl-custom-title">Nama Toko / Header (White-Label)</label>
-      <input id="pl-custom-title" class="input" type="text" value="${escapeHtml(namaToko)}" placeholder="Contoh: Kurma Berkah / Toko Anda" />
+      <input id="pl-custom-title" class="input" type="text" value="${escapeHtml(namaToko)}" placeholder="Contoh: Purnama Butter Cookies / Toko Anda" />
       <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
         Kosongkan atau ubah jika ingin membagikan daftar harga dengan nama berbeda.
       </div>
@@ -90,7 +90,7 @@ function openSharePricelistModal(produkList, periodeId) {
 
     <div class="form-group" style="margin-bottom: 0;">
       <label class="form-label" for="pl-preview-text">Pratinjau Teks WhatsApp (Siap Salin)</label>
-      <textarea id="pl-preview-text" class="input" rows="8" readonly style="font-family: monospace; font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
+      <textarea id="pl-preview-text" class="input" rows="8" readonly style="font-family: var(--font-mono); font-size: 12px; line-height: 1.5; resize: vertical;"></textarea>
     </div>
   `;
 
@@ -194,14 +194,14 @@ function openSharePricelistModal(produkList, periodeId) {
         <meta charset="UTF-8" />
         <title>Pricelist — ${escapeHtml(customName)}</title>
         <style>
-          body { font-family: Arial, sans-serif; color: #1c1917; padding: 24px; }
-          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #d97706; padding-bottom: 12px; margin-bottom: 18px; }
-          h1 { margin: 0; font-size: 22px; color: #1c1917; }
-          .sub { font-size: 12px; color: #57534e; margin-top: 4px; }
+          body { font-family: Arial, sans-serif; color: #0f172a; padding: 24px; }
+          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #00a896; padding-bottom: 12px; margin-bottom: 18px; }
+          h1 { margin: 0; font-size: 22px; color: #0b1e3b; }
+          .sub { font-size: 12px; color: #475569; margin-top: 4px; }
           table { width: 100%; border-collapse: collapse; font-size: 13px; }
-          th, td { border: 1px solid #d6d3d1; padding: 8px 10px; }
-          th { background: #fef3c7; text-align: left; font-size: 11.5px; text-transform: uppercase; }
-          .footer { margin-top: 20px; font-size: 11.5px; color: #78716c; text-align: center; }
+          th, td { border: 1px solid #cbd5e1; padding: 8px 10px; }
+          th { background: #e6f7f5; color: #0b1e3b; text-align: left; font-size: 11.5px; text-transform: uppercase; }
+          .footer { margin-top: 20px; font-size: 11.5px; color: #64748b; text-align: center; }
         </style>
       </head>
       <body>
@@ -571,8 +571,8 @@ export async function render(container) {
                             <div style="display: flex; align-items: center; gap: 10px;">
                               ${
                                 p.foto_url
-                                  ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nama)}" style="width: 34px; height: 34px; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-color);" />`
-                                  : `<div style="width: 34px; height: 34px; border-radius: 8px; background: var(--accent-soft); color: var(--accent-text); font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center;">${escapeHtml((p.nama || 'JB').slice(0, 2).toUpperCase())}</div>`
+                                  ? `<img src="${escapeHtml(p.foto_url)}" alt="${escapeHtml(p.nama)}" style="width: 34px; height: 34px; flex-shrink: 0; object-fit: cover; border-radius: 8px; border: 1px solid var(--border-color);" />`
+                                  : `<div style="width: 34px; height: 34px; flex-shrink: 0; border-radius: 8px; background: var(--accent-soft); color: var(--accent-text); font-weight: 800; font-size: 11px; display: flex; align-items: center; justify-content: center;">${escapeHtml((p.nama || 'JB').slice(0, 2).toUpperCase())}</div>`
                               }
                               <div>
                                 <strong>${escapeHtml(p.nama)}</strong>
