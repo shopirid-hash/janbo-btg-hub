@@ -8,6 +8,7 @@ import {
   saveDB,
   uid,
   getActivePeriodeId,
+  getActivePeriodeConfig,
   getHargaPeriode,
   getPosisiStok,
   addOrderItems,
@@ -25,7 +26,6 @@ let searchNota = '';
 
 /**
  * Parser cepat teks WhatsApp -> baris { produk_id, qty, catatan }
- * Mendukung singkatan umum (pkt 6, hts, htp, hte, nk, nj, hbc, dll.)
  */
 function parseQuickOrderWA(rawText) {
   const text = (rawText || '').trim();
@@ -35,7 +35,6 @@ function parseQuickOrderWA(rawText) {
   const parsed = [];
   let unmatched = 0;
 
-  // Kamus singkatan cepat untuk pesan WA reseller
   const ALIAS_MAP = {
     'pkt 6': 'paket lebaran isi 6',
     'pkt 4': 'paket lebaran isi 4',
@@ -54,7 +53,6 @@ function parseQuickOrderWA(rawText) {
     'full coklat': 'coklat mutiara'
   };
 
-  // Pecah berdasarkan baris baru, koma, atau titik koma terlebih dahulu
   const segments = text.split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean);
 
   for (const seg of segments) {
@@ -72,7 +70,6 @@ function parseQuickOrderWA(rawText) {
       continue;
     }
 
-    // Cari produk yang paling cocok (SKU, nama exact/partial, atau semua kata kunci)
     const found =
       produkAktif.find((p) => (p.sku || '').toLowerCase() === kw) ||
       produkAktif.find((p) => (p.nama || '').toLowerCase().includes(kw)) ||
@@ -111,7 +108,6 @@ function resolveOrCreateReseller(rawInput, zonaBaru = 'dalam_kota') {
   );
   if (matched) return matched.id;
 
-  // Buat pelanggan baru secara otomatis jika mengetik nama bebas
   const newId = uid('res');
   const kode = `PLG-${String((db.reseller?.length || 0) + 1).padStart(3, '0')}`;
   db.reseller.push({
@@ -203,6 +199,9 @@ function buildNotaPrintHtml(nota, res, items) {
 
 export async function render(container, ctx = {}) {
   const periodeId = getActivePeriodeId();
+  const cfg = getActivePeriodeConfig(periodeId);
+  const minReseller = Number(cfg.min_qty_reseller) || 15;
+
   const produkAktif = (db.produk || []).filter((p) => p.aktif !== false);
   const resellers = db.reseller || [];
   const posisiStok = getPosisiStok(periodeId);
@@ -245,7 +244,7 @@ export async function render(container, ctx = {}) {
         <div>
           <div class="kpi-label">PO / Rekap Terbuka</div>
           <div class="kpi-value">${rekapTerbuka.length}</div>
-          <div class="kpi-sub">${totalOpenQty} pcs menunggu nota</div>
+          <div class="kpi-sub">${totalOpenQty} pcs (Min. Reseller: ${minReseller} pcs)</div>
         </div>
       </div>
 
@@ -402,7 +401,7 @@ export async function render(container, ctx = {}) {
       <div class="card-header">
         <div>
           <h3 class="card-title" style="font-size:15.5px; margin:0;">Proses Nota Resmi (Konversi Parsial PO)</h3>
-          <div style="font-size:12px;color:var(--text-muted); margin-top:3px;">Centang item yang siap dikirim/ditagih lalu terbitkan nota dengan snapshot harga.</div>
+          <div style="font-size:12px;color:var(--text-muted); margin-top:3px;">Syarat harga reseller periode ini: minimal <strong>${minReseller} pcs</strong> per nota.</div>
         </div>
         <select id="kv-select-ro" class="select-compact">
           ${
@@ -445,7 +444,7 @@ export async function render(container, ctx = {}) {
                   : (() => {
                       const items = (db.rekap_order_item || []).filter((i) => i.rekap_order_id === existingRekap.id);
                       const totalQty = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
-                      const isResellerTier = totalQty >= 10;
+                      const isResellerTier = totalQty >= minReseller;
                       if (!items.length) {
                         return `<tr><td colspan="6" style="text-align:center;padding:24px;color:var(--text-muted);">PO kosong.</td></tr>`;
                       }
@@ -488,7 +487,7 @@ export async function render(container, ctx = {}) {
       <div class="card-header">
         <div>
           <h3 class="card-title" style="font-size:15.5px; margin:0;">Daftar Nota Resmi</h3>
-          <div style="font-size:12px;color:var(--text-muted); margin-top:3px;">Riwayat nota terbit pada periode aktif.</div>
+          <div style="font-size:12px;color:var(--text-muted); margin-top:3px;">Zona Luar Kota terkunci otomatis (wajib lunas) sebelum bisa ditandai dikirim.</div>
         </div>
         <input id="ro-search-nota" class="input" type="search" style="max-width:260px;" placeholder="Cari nomor nota / mitra..." value="${escapeHtml(searchNota)}" />
       </div>
@@ -503,13 +502,14 @@ export async function render(container, ctx = {}) {
               <th class="num">Total Tagihan</th>
               <th class="num">Dibayar</th>
               <th>Status Bayar</th>
+              <th>Status Kirim</th>
               <th class="no-print" style="text-align: right;">Aksi</th>
             </tr>
           </thead>
           <tbody>
             ${
               notaList.length === 0
-                ? `<tr><td colspan="7" style="text-align: center; padding: 28px; color: var(--text-muted);">Belum ada nota yang diterbitkan pada periode ini.</td></tr>`
+                ? `<tr><td colspan="8" style="text-align: center; padding: 28px; color: var(--text-muted);">Belum ada nota yang diterbitkan pada periode ini.</td></tr>`
                 : notaList
                     .map((n) => {
                       const res = getResellerById(n.reseller_id);
@@ -526,6 +526,10 @@ export async function render(container, ctx = {}) {
                           : n.status_bayar === 'dp'
                             ? 'DP Sebagian'
                             : 'Belum Bayar';
+
+                      const sudahKirim = n.status_kirim === 'diambil_dikirim';
+                      const blockedLuarKota = n.zona_snapshot === 'luar_kota' && n.status_bayar !== 'lunas';
+
                       return `
                         <tr>
                           <td><strong>${escapeHtml(n.nomor_nota)}</strong><div style="font-size:11px;color:var(--text-muted);">${escapeHtml(formatTanggal(n.created_at))}</div></td>
@@ -534,13 +538,23 @@ export async function render(container, ctx = {}) {
                           <td class="num"><strong>${formatRupiah(n.total_tagihan)}</strong></td>
                           <td class="num">${formatRupiah(n.total_dibayar)}</td>
                           <td><span class="badge ${badge}">${label}</span></td>
+                          <td>
+                            <span class="badge ${sudahKirim ? 'badge-success' : blockedLuarKota ? 'badge-danger' : 'badge-neutral'}">
+                              ${sudahKirim ? 'Diambil / Dikirim' : blockedLuarKota ? 'Terkunci (Belum Lunas)' : 'Belum Kirim'}
+                            </span>
+                          </td>
                           <td class="no-print" style="text-align: right; white-space:nowrap;">
                             ${
                               sisa > 0
                                 ? `<button type="button" class="btn btn-sm btn-primary" data-pay-nota="${n.id}">Bayar</button>`
-                                : `<span class="badge badge-info" style="margin-right:4px;">Siap Kirim</span>`
+                                : ''
                             }
-                            <button type="button" class="btn btn-sm" data-print-nota="${n.id}">Cetak Nota</button>
+                            ${
+                              !sudahKirim
+                                ? `<button type="button" class="btn btn-sm" data-kirim-nota="${n.id}" ${blockedLuarKota ? 'title="Wajib lunas sebelum kirim untuk zona Luar Kota"' : ''}>Kirim</button>`
+                                : ''
+                            }
+                            <button type="button" class="btn btn-sm" data-print-nota="${n.id}">Cetak</button>
                           </td>
                         </tr>
                       `;
@@ -553,7 +567,6 @@ export async function render(container, ctx = {}) {
     </section>
   `;
 
-  // Switch Tab (pill switcher)
   container.querySelectorAll('[data-ro-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       activeTab = btn.dataset.roTab;
@@ -561,14 +574,13 @@ export async function render(container, ctx = {}) {
     });
   });
 
-  // Event Proses Nota + Live Summary & Preview
   function updateKvSummary() {
     const summaryEl = container.querySelector('#kv-live-summary');
     const previewLinesEl = container.querySelector('#kv-preview-lines');
     const checkedIds = Array.from(container.querySelectorAll('.kv-check:checked')).map((c) => c.value);
     const items = (db.rekap_order_item || []).filter((it) => checkedIds.includes(it.id));
     const totalQty = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
-    const isResellerTier = totalQty >= 10;
+    const isResellerTier = totalQty >= minReseller;
     const estTotal = items.reduce((a, it) => {
       const hp = getHargaPeriode(it.produk_id, periodeId);
       return a + (Number(it.qty) || 0) * (isResellerTier ? hp.harga_reseller : hp.harga_ecer);
@@ -648,7 +660,22 @@ export async function render(container, ctx = {}) {
     });
   });
 
-  // Sync draft rows dari DOM
+  // Hard-Block Kirim untuk Zona Luar Kota yang Belum Lunas
+  container.querySelectorAll('[data-kirim-nota]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const nota = (db.nota || []).find((n) => n.id === btn.dataset.kirimNota);
+      if (!nota) return;
+      if (nota.zona_snapshot === 'luar_kota' && nota.status_bayar !== 'lunas') {
+        toast(`Diblokir: Nota ${nota.nomor_nota} zona Luar Kota wajib LUNAS sebelum dikirim.`, 'error', 4200);
+        return;
+      }
+      nota.status_kirim = 'diambil_dikirim';
+      saveDB();
+      toast(`Nota ${nota.nomor_nota} ditandai sudah diambil/dikirim.`, 'success');
+      render(container, ctx);
+    });
+  });
+
   function syncDraftFromDOM() {
     const rows = Array.from(container.querySelectorAll('#ro-draft-rows tr[data-row-idx]'));
     if (!rows.length) return;
@@ -768,13 +795,11 @@ export async function render(container, ctx = {}) {
     }
   });
 
-  // Pencarian Nota
   container.querySelector('#ro-search-nota')?.addEventListener('input', (e) => {
     searchNota = e.target.value;
     render(container, ctx);
   });
 
-  // Event Cetak Nota dari Tab Daftar Nota
   container.querySelectorAll('[data-print-nota]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const notaId = btn.dataset.printNota;
