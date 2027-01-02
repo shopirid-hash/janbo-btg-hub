@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>janbo_btg — Purnama Butter Cookies | Order &amp; Kemitraan Reseller Batang</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background-color: #2B1A12;
+      color: #2B1A12;
+      position: relative;
+    }
+    /* Layer Background Paling Belakang (Buram & Hangat) */
+    .ambient-bg {
+      position: fixed;
+      inset: -40px;
+      z-index: -1;
+      pointer-events: none;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 12% 18%, rgba(246, 198, 25, 0.34) 0%, transparent 42%),
+        radial-gradient(circle at 86% 24%, rgba(229, 126, 22, 0.32) 0%, transparent 40%),
+        radial-gradient(circle at 22% 82%, rgba(251, 191, 36, 0.28) 0%, transparent 44%),
+        radial-gradient(circle at 82% 85%, rgba(180, 83, 9, 0.38) 0%, transparent 42%),
+        linear-gradient(155deg, #FFF5D6 0%, #FDE68A 42%, #F6D596 100%);
+      filter: blur(2px);
+    }
+    .ambient-bg svg {
+      width: 100%;
+      height: 100%;
+      opacity: 0.24;
+      filter: blur(5px);
+    }
+    .font-poster {
+      font-family: 'Caveat', cursive;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-doodles {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.15;
+    }
+    /* Gaya Poster Purnama untuk Hero & Katalog */
+    .poster-bg {
+      background:
+        radial-gradient(circle at 8% 12%, rgba(246, 198, 25, 0.25) 0 110px, transparent 112px),
+        radial-gradient(circle at 92% 85%, rgba(229, 126, 22, 0.28) 0 140px, transparent 142px),
+        linear-gradient(155deg, #6F4526 0%, #8B572A 48%, #4A2B15 100%);
+    }
+    .brush-ribbon {
+      background: linear-gradient(90deg, #F59E0B 0%, #FBBF24 55%, #F59E0B 100%);
+      border-radius: 6px 14px 8px 12px / 12px 6px 14px 8px;
+      box-shadow: 0 3px 10px rgba(43, 26, 18, 0.25);
+      transform: rotate(-1.5deg);
+    }
+    .poster-item {
+      background: rgba(255, 252, 244, 0.96);
+      border: 2px solid #F6C619;
+      box-shadow: 0 10px 26px rgba(20, 10, 4, 0.28);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .poster-item:hover {
+      transform: translateY(-4px) rotate(-0.5deg);
+      box-shadow: 0 16px 34px rgba(20, 10, 4, 0.36);
+    }
+    .sticker-badge {
+      transform: rotate(3deg);
+      box-shadow: 0 3px 8px rgba(43, 26, 18, 0.22);
+    }
+    @keyframes floatSticker {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-6px) rotate(1deg); }
+    }
+    .sticker-float {
+      animation: floatSticker 3.6s ease-in-out infinite;
+    }
+    /* Modern Marquee Urgency Bar */
+    @keyframes marqueeScroll {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .marquee-track {
+      display: flex;
+      width: max-content;
+      animation: marqueeScroll 28s linear infinite;
+    }
+    .marquee-track:hover {
+      animation-play-state: paused;
+    }
+    /* CTA Shimmer Effect */
+    @keyframes btnShimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+    .btn-shimmer {
+      background: linear-gradient(110deg, #F59E0B 15%, #FDE68A 35%, #F59E0B 55%, #FBBF24 85%);
+      background-size: 200% 100%;
+      animation: btnShimmer 4.5s ease-in-out infinite;
+    }
+    /* Scroll Reveal */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .calc-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #FBBF24 0%, #F59E0B 100%);
+      outline: none;
+      border: 2px solid #FFFBEB;
+    }
+    .calc-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #3B2314;
+      border: 3px solid #FBBF24;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+    .calc-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: #3B2314;
+      border: 3px solid #FBBF24;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-[#F6C619] selection:text-[#2B1A12]">
+
+  <!-- Background Paling Belakang: Ilustrasi Patiseri & Cahaya Hangat Sedikit Buram -->
+  <div class="ambient-bg" aria-hidden="true">
+    <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
+      <!-- Lingkaran Toples & Cookies Besar Buram -->
+      <circle cx="140" cy="180" r="145" fill="#B45309" opacity="0.22" />
+      <circle cx="140" cy="180" r="115" stroke="#2B1A12" stroke-width="5" stroke-dasharray="18 12" />
+      <circle cx="110" cy="155" r="14" fill="#2B1A12" opacity="0.3" />
+      <circle cx="170" cy="195" r="18" fill="#2B1A12" opacity="0.25" />
+      <circle cx="135" cy="225" r="12" fill="#2B1A12" opacity="0.3" />
+
+      <circle cx="1320" cy="210" r="165" fill="#D97706" opacity="0.22" />
+      <circle cx="1320" cy="210" r="130" stroke="#6F4526" stroke-width="4" />
+      <circle cx="1290" cy="185" r="16" fill="#2B1A12" opacity="0.25" />
+      <circle cx="1355" cy="235" r="20" fill="#2B1A12" opacity="0.22" />
+
+      <circle cx="260" cy="760" r="180" fill="#92400E" opacity="0.18" />
+      <circle cx="260" cy="760" r="140" stroke="#B45309" stroke-width="4" stroke-dasharray="14 10" />
+
+      <circle cx="1180" cy="740" r="190" fill="#B45309" opacity="0.2" />
+      <circle cx="1180" cy="740" r="150" stroke="#2B1A12" stroke-width="4" />
+      <circle cx="1145" cy="710" r="18" fill="#2B1A12" opacity="0.22" />
+      <circle cx="1220" cy="765" r="15" fill="#2B1A12" opacity="0.28" />
+
+      <!-- Ornamen Remahan / Bintang Lembut -->
+      <circle cx="520" cy="140" r="22" fill="#B45309" opacity="0.2" />
+      <circle cx="940" cy="340" r="28" fill="#92400E" opacity="0.16" />
+      <circle cx="720" cy="640" r="34" fill="#D97706" opacity="0.18" />
+      <circle cx="480" cy="480" r="18" fill="#2B1A12" opacity="0.12" />
+    </svg>
+  </div>
+
+  <!-- Urgency Marquee Ticker -->
+  <div class="bg-[#F6C619] text-[#2B1A12] text-[11px] font-extrabold tracking-wide py-1.5 overflow-hidden border-b border-[#2B1A12]/15">
+    <div class="marquee-track gap-8">
+      <div class="flex items-center gap-8 shrink-0 pr-8">
+        <span>🔥 OPEN PRE-ORDER RAMADAN 2027 • KUOTA KLOTER TERBATAS</span>
+        <span>🎁 PARCELABLE &amp; HAMPERSABLE — SIAP JADI BINGKISAN MEWAH</span>
+        <span>🤝 RESELLER CUKUP MIN. 15 PCS BEBAS CAMPUR VARIAN</span>
+        <span>💸 BONUS CASHBACK RP50.000 SETIAP KELIPATAN 35 PCS</span>
+        <span>📸 KONTEN PROMOSI SIAP POSTING • AMBIL DULU BAYAR BELAKANGAN</span>
+      </div>
+      <div class="flex items-center gap-8 shrink-0 pr-8" aria-hidden="true">
+        <span>🔥 OPEN PRE-ORDER RAMADAN 2027 • KUOTA KLOTER TERBATAS</span>
+        <span>🎁 PARCELABLE &amp; HAMPERSABLE — SIAP JADI BINGKISAN MEWAH</span>
+        <span>🤝 RESELLER CUKUP MIN. 15 PCS BEBAS CAMPUR VARIAN</span>
+        <span>💸 BONUS CASHBACK RP50.000 SETIAP KELIPATAN 35 PCS</span>
+        <span>📸 KONTEN PROMOSI SIAP POSTING • AMBIL DULU BAYAR BELAKANGAN</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="sticky top-0 z-40 bg-[#2B1A12]/95 backdrop-blur-md text-[#FFF5D6] border-b border-[#F6C619]/30 shadow-lg">
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-12">
+    <!-- 1. Hero Banner (Informatif, Hook Persuasif & Gaya Poster Purnama) -->
+    <section id="beranda" class="poster-bg relative overflow-hidden rounded-3xl p-6 sm:p-10 lg:p-12 text-[#FFF5D6] shadow-2xl border-4 border-[#F6C619]/60">
+      <svg class="hero-doodles w-full h-full" viewBox="0 0 1200 420" fill="none" aria-hidden="true">
+        <circle cx="1050" cy="75" r="56" stroke="#F6C619" stroke-width="2.5" stroke-dasharray="8 6" />
+        <path d="M1026 70c14-16 34-16 48 0M1034 90h32" stroke="#F6C619" stroke-width="2.5" stroke-linecap="round" />
+        <circle cx="1110" cy="340" r="68" stroke="#FFF5D6" stroke-width="2" />
+        <circle cx="1090" cy="322" r="7" fill="#F6C619" />
+        <circle cx="1132" cy="356" r="9" fill="#F6C619" />
+      </svg>
+
+      <div class="relative grid lg:grid-cols-12 gap-8 items-center">
+        <!-- Kolom Kiri: Copywriting Utama -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#2B1A12]/70 border border-[#F6C619]/45 text-[11px] font-bold tracking-wide text-[#F6C619] shadow">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            OPEN PRE-ORDER RAMADAN • @janbo_btg BATANG
+          </div>
+          <div class="brush-ribbon inline-block px-4 py-1">
+            <span class="font-poster text-2xl sm:text-3xl text-[#2B1A12] font-bold leading-none">Purnama Butter Cookies by @janbo_btg</span>
+          </div>
+          <p class="text-xs sm:text-sm italic font-semibold text-[#FDE68A]">
+            “Tamu auto senyum lihat meja tamu mewah, dompet auto tebal karena jualannya gampang banget!”
+          </p>
+          <h1 class="text-2xl sm:text-4xl lg:text-[2.65rem] font-extrabold tracking-tight leading-[1.12] drop-shadow">
+            Hampers Lebaran Paling Cantik &amp; <span class="text-[#F6C619]">Peluang Cuan</span> Paling Santai dari Rumah.
+          </h1>
+          <p class="text-sm sm:text-base text-[#FFF5D6]/90 leading-relaxed max-w-2xl">
+            Mentega pilihan yang lembut lumer di mulut, dikemas <strong>eksklusif, parcelable &amp; hampersable banget</strong> — tanpa perlu bungkus ulang! Mau dinikmati sendiri atau ikut <em>side hustle</em> Lebaran bareng <strong>@janbo_btg</strong>? Semuanya beres.
+          </p>
+          <ul class="grid sm:grid-cols-2 gap-2 text-xs sm:text-sm text-[#FFF5D6]/95 pt-1">
+            <li class="flex items-center gap-2"><span class="text-[#F6C619]">✔</span> Ribuan pcs &amp; paket terjual tiap tahun</li>
+            <li class="flex items-center gap-2"><span class="text-[#F6C619]">✔</span> Reseller cukup min. 15 pcs bebas campur</li>
+            <li class="flex items-center gap-2"><span class="text-[#F6C619]">✔</span> Konten promosi tinggal posting</li>
+            <li class="flex items-center gap-2"><span class="text-[#F6C619]">✔</span> Barang boleh ambil dulu, bayar belakangan</li>
+          </ul>
+          <div class="flex flex-wrap gap-3 pt-2">
+            <a href="#form-order" class="btn-shimmer px-6 py-3 rounded-xl text-[#2B1A12] font-extrabold text-sm transition shadow-xl hover:scale-[1.03]">
+              Amankan Kuota Reseller / Order Now &rarr;
+            </a>
+            <a href="#koleksi" class="px-5 py-3 rounded-xl bg-[#2B1A12]/65 hover:bg-[#2B1A12]/85 text-[#FFF5D6] border border-[#F6C619]/45 font-semibold text-sm transition backdrop-blur">
+              Explore 22 Varian Menu
+            </a>
+          </div>
+        </div>
+
+        <!-- Kolom Kanan: 4 Kartu Info Cepat Ala Poster Purnama -->
+        <div class="lg:col-span-5 grid grid-cols-2 gap-3.5">
+          <div class="poster-item rounded-2xl p-4 relative text-[#2B1A12]">
+            <span class="sticker-badge absolute -top-2 right-2.5 px-2 py-0.5 rounded-full bg-[#2F6B4F] text-[#FFF5D6] text-[9px] font-extrabold uppercase">Laris</span>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-[#6F4526]">Dipercaya Pelanggan</div>
+            <div class="font-extrabold text-xl sm:text-2xl mt-1 text-[#2B1A12]">Ribuan pcs</div>
+            <div class="text-[11px] text-[#6F4526] mt-0.5">Terjual setiap musim Lebaran</div>
+          </div>
+          <div class="poster-item rounded-2xl p-4 relative text-[#2B1A12]">
+            <span class="sticker-badge absolute -top-2 right-2.5 px-2 py-0.5 rounded-full bg-[#E57E16] text-[#2B1A12] text-[9px] font-extrabold uppercase">Ringan</span>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-[#6F4526]">Syarat Reseller</div>
+            <div class="font-extrabold text-xl sm:text-2xl mt-1 text-[#2B1A12]">Min. 15 pcs</div>
+            <div class="text-[11px] text-[#6F4526] mt-0.5">Bebas campur semua varian</div>
+          </div>
+          <div class="poster-item rounded-2xl p-4 relative text-[#2B1A12]">
+            <span class="sticker-badge absolute -top-2 right-2.5 px-2 py-0.5 rounded-full bg-[#2B1A12] text-[#F6C619] text-[9px] font-extrabold uppercase">Praktis</span>
+            <div class="text-[10px] font-bold uppercase tracking-wider text-[#6F4526]">Kemudahan Mitra</div>
+            <div class="font-extrabold text-xl sm:text-2xl mt-1 text-[#2B1A12]">Ambil Dulu</div>
+            <div class="text-[11px] text-[#6F4526] mt-0.5">Bayar belakangan + free konten</div>
+          </div>
+          <div class="rounded-2xl bg-[#F6C619] border-2 border-[#2B1A12]/20 text-[#2B1A12] p-4 shadow-xl relative">
+            <span class="sticker-badge absolute -top-2 right-2.5 px-2 py-0.5 rounded-full bg-[#2F6B4F] text-[#FFF5D6] text-[9px] font-extrabold uppercase">Bonus</span>
+            <div class="text-[10px] font-extrabold uppercase tracking-wider text-[#6F4526]">Bonus Akhir Musim</div>
+            <div class="font-extrabold text-xl sm:text-2xl mt-1">Rp50.000</div>
+            <div class="text-[11px] font-semibold text-[#2B1A12]/90 mt-0.5">Cashback tiap kelipatan 35 pcs</div>
+          </div>
+          <div class="col-span-2 rounded-2xl bg-[#2B1A12]/80 border border-[#F6C619]/35 p-3.5 text-xs text-[#FFF5D6]/95 flex items-center justify-between gap-2 shadow">
+            <div><strong class="text-[#F6C619]">3 Langkah Mudah:</strong> Pilih varian &rarr; Chat admin &rarr; Barang siap kirim / dijual!</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Mengapa Memilih @janbo_btg -->
+    <section id="keunggulan" class="reveal space-y-4">
+      <div>
+        <div class="text-xs font-extrabold uppercase tracking-wider text-[#B45309]">Why Us • @janbo_btg</div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-[#2B1A12] mt-0.5">
+          Kenapa Enak Banget Order &amp; Jualan Bareng @janbo_btg?
+        </h2>
+        <p class="text-sm text-[#6F4526] mt-1">
+          Nggak perlu bingung mulai dari mana — dari urusan rasa, kemasan cantik siap bingkisan, sampai bahan promosi semuanya sudah kami siapkan.
+        </p>
+      </div>
+
+      <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="poster-item rounded-2xl p-5 space-y-2.5 relative">
+          <span class="sticker-badge absolute -top-2 right-3 px-2 py-0.5 rounded-full bg-[#2F6B4F] text-[#FFF5D6] text-[9px] font-extrabold uppercase">Favorit</span>
+          <div class="w-10 h-10 rounded-xl bg-[#FFF5D6] border border-[#E57E16]/40 flex items-center justify-center text-lg shadow-inner">🎁</div>
+          <div class="brush-ribbon px-2.5 py-1 inline-block"><h3 class="font-extrabold text-sm text-[#2B1A12]">Parcelable &amp; Hampersable</h3></div>
+          <p class="text-xs text-[#6F4526] leading-relaxed">
+            Desain box eksklusif dan handbag yang cantik banget — nggak perlu repot bungkus ulang, langsung pantas jadi hampers atau parcel Lebaran!
+          </p>
+        </div>
+        <div class="poster-item rounded-2xl p-5 space-y-2.5 relative">
+          <span class="sticker-badge absolute -top-2 right-3 px-2 py-0.5 rounded-full bg-[#E57E16] text-[#2B1A12] text-[9px] font-extrabold uppercase">Praktis</span>
+          <div class="w-10 h-10 rounded-xl bg-[#FFF5D6] border border-[#E57E16]/40 flex items-center justify-center text-lg shadow-inner">📸</div>
+          <div class="brush-ribbon px-2.5 py-1 inline-block"><h3 class="font-extrabold text-sm text-[#2B1A12]">Konten Sudah Disediakan</h3></div>
+          <p class="text-xs text-[#6F4526] leading-relaxed">
+            Bingung mau posting apa? Tenang, foto produk kece dan kata-kata promosi siap pakai sudah kami sediakan. Tinggal share ke WA &amp; sosmed!
+          </p>
+        </div>
+        <div class="poster-item rounded-2xl p-5 space-y-2.5 relative">
+          <span class="sticker-badge absolute -top-2 right-3 px-2 py-0.5 rounded-full bg-[#2F6B4F] text-[#FFF5D6] text-[9px] font-extrabold uppercase">Ringan</span>
+          <div class="w-10 h-10 rounded-xl bg-[#FFF5D6] border border-[#E57E16]/40 flex items-center justify-center text-lg shadow-inner">🤝</div>
+          <div class="brush-ribbon px-2.5 py-1 inline-block"><h3 class="font-extrabold text-sm text-[#2B1A12]">Ambil Dulu, Bayar Belakangan</h3></div>
+          <p class="text-xs text-[#6F4526] leading-relaxed">
+            Khusus mitra reseller, nggak perlu pusing modal besar di awal. Barang bisa diambil dulu untuk dijual, pelunasan menyusul sesuai kesepakatan.
+          </p>
+        </div>
+        <div class="poster-item rounded-2xl p-5 space-y-2.5 relative">
+          <span class="sticker-badge absolute -top-2 right-3 px-2 py-0.5 rounded-full bg-[#B45309] text-[#FFF5D6] text-[9px] font-extrabold uppercase">Laris</span>
+          <div class="w-10 h-10 rounded-xl bg-[#FFF5D6] border border-[#E57E16]/40 flex items-center justify-center text-lg shadow-inner">🔥</div>
+          <div class="brush-ribbon px-2.5 py-1 inline-block"><h3 class="font-extrabold text-sm text-[#2B1A12]">Terbukti Laris Setiap Tahun</h3></div>
+          <p class="text-xs text-[#6F4526] leading-relaxed">
+            <strong>Ribuan pcs dan paket</strong> selalu habis diburu setiap musim Lebaran. Rasa klasiknya bikin pelanggan gampang repeat order!
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Koleksi & Harga Interaktif -->
+    <section id="koleksi" class="reveal space-y-4">
+      <div>
+        <div class="text-xs font-extrabold uppercase tracking-wider text-[#B45309]">Our Menu • Price List</div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-[#2B1A12] mt-0.5">
+          Poster Katalog Purnama Butter Cookies
+        </h2>
+        <p class="text-sm text-[#6F4526] mt-1">
+          Mana nih yang paling pas buat meja tamu atau bingkisan tahun ini? Harga di bawah adalah <strong>Harga Ecer / Satuan</strong>. Mau ikut jualan? Minimal ambil <strong>15 pcs bebas campur</strong> buat dapat harga spesial reseller!
+        </p>
+      </div>
+
+      <div class="poster-bg relative overflow-hidden rounded-3xl p-5 sm:p-8 space-y-6 shadow-2xl border-4 border-[#F6C619]/60">
+        <!-- Ornamen Doodle Poster -->
+        <svg class="hero-doodles w-full h-full" viewBox="0 0 1200 600" fill="none" aria-hidden="true">
+          <circle cx="95" cy="95" r="52" stroke="#FFF5D6" stroke-width="2.5" stroke-dasharray="10 6" />
+          <circle cx="1105" cy="110" r="64" stroke="#F6C619" stroke-width="2" />
+          <circle cx="1080" cy="520" r="78" stroke="#FFF5D6" stroke-width="2" stroke-dasharray="6 8" />
+          <circle cx="140" cy="510" r="46" stroke="#F6C619" stroke-width="2.5" />
+        </svg>
+
+        <!-- Judul Poster -->
+        <div class="relative text-center space-y-1">
+          <div class="inline-block px-4 py-1 rounded-full bg-[#2B1A12]/60 border border-[#F6C619]/40 text-[#F6C619] text-[11px] font-bold tracking-widest uppercase">
+            @janbo_btg • Kabupaten Batang
+          </div>
+          <div class="font-poster text-4xl sm:text-5xl font-bold text-[#F6C619] drop-shadow">
+            Purnama Butter Cookies
+          </div>
+          <p class="text-xs sm:text-sm text-[#FFF5D6]/90">
+            Parcelable • Hampersable • Bebas Campur Varian untuk Reseller ≥15 pcs
+          </p>
+        </div>
+
+        <!-- Sakelar (Switch) Mode Harga: Ecer vs Reseller -->
+        <div class="relative flex flex-col items-center justify-center gap-2.5 px-2">
+          <div class="inline-flex flex-wrap justify-center rounded-full bg-[#2B1A12]/85 border border-[#F6C619]/45 p-1 shadow-lg gap-1">
+            <button type="button" id="swEcer" onclick="setTierKatalog('ecer')" class="px-4 py-1.5 rounded-full text-xs font-extrabold bg-[#F6C619] text-[#2B1A12] whitespace-nowrap transition">
+              Harga Ecer / Satuan
+            </button>
+            <button type="button" id="swReseller" onclick="setTierKatalog('reseller')" class="px-4 py-1.5 rounded-full text-xs font-bold text-[#FFF5D6]/90 hover:text-white whitespace-nowrap transition">
+              Paket Reseller (≥15 pcs)
+            </button>
+          </div>
+          <!-- Filter Kategori Cepat -->
+          <div class="flex flex-wrap justify-center gap-1.5 pt-1" id="katFilterBar">
+            <button type="button" onclick="setKatKatalog('all', this)" class="kat-chip px-3 py-1 rounded-full text-[11px] font-extrabold bg-[#F6C619] text-[#2B1A12] shadow transition">Semua Varian</button>
+            <button type="button" onclick="setKatKatalog('Paket', this)" class="kat-chip px-3 py-1 rounded-full text-[11px] font-bold bg-[#2B1A12]/70 text-[#FFF5D6] border border-[#F6C619]/35 hover:bg-[#2B1A12] transition">Paket &amp; Hampers</button>
+            <button type="button" onclick="setKatKatalog('Hardtop', this)" class="kat-chip px-3 py-1 rounded-full text-[11px] font-bold bg-[#2B1A12]/70 text-[#FFF5D6] border border-[#F6C619]/35 hover:bg-[#2B1A12] transition">Hardtop &amp; Handbag</button>
+            <button type="button" onclick="setKatKatalog('Nastar', this)" class="kat-chip px-3 py-1 rounded-full text-[11px] font-bold bg-[#2B1A12]/70 text-[#FFF5D6] border border-[#F6C619]/35 hover:bg-[#2B1A12] transition">Nastar &amp; Tabung</button>
+          </div>
+        </div>
+
+        <div id="katalogGrid" class="relative grid sm:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+
+        <div class="relative rounded-2xl bg-[#2B1A12]/80 backdrop-blur border border-[#F6C619]/35 p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#FFF5D6]">
+          <div><strong class="text-[#F6C619]">Favorit Pelanggan:</strong> Paket Lebaran Isi 6, Handbag Cookies, &amp; Hardtop Super paling cepat habis setiap kloter.</div>
+          <a href="#form-order" class="px-4 py-2 rounded-xl bg-[#F6C619] text-[#2B1A12] font-extrabold hover:bg-amber-300 transition">Pesan Sekarang via WA</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Program Kemitraan Reseller & Kalkulator Cuan -->
+    <section id="kemitraan" class="reveal space-y-5">
+      <div>
+        <div class="text-xs font-extrabold uppercase tracking-wider text-[#B45309]">Reseller Club • @janbo_btg</div>
+        <h2 class="text-xl sm:text-2xl font-extrabold text-[#2B1A12] mt-0.5">
+          Pilih Cara Jualan yang Paling Nyaman Buat Kamu
+        </h2>
+        <p class="text-sm text-[#6F4526] mt-1">
+          Nggak harus jago jualan dulu — tiga pilihan kemitraan santai ini cocok buat ibu rumah tangga, komunitas arisan, kantor, sampai pemilik toko di Batang &amp; sekitarnya.
+        </p>
+      </div>
+
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="poster-item rounded-2xl p-5 space-y-2.5 relative">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase text-[#2F6B4F]">
+            <span>Reseller PO Santai</span>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono">Ambil Dulu</span>
+          </div>
+          <div class="brush-ribbon px-2.5 py-1 inline-block"><h3 class="font-extrabold text-sm text-[#2B1A12]">Konten Ready &amp; Bayar Belakangan</h3></div>
+          <p class="text-xs text-[#6F4526] leading-relaxed">
+            Cocok banget buat pemula! Pesanan boleh dicicil bertahap, bebas campur varian mulai <strong>15 pcs</strong>, <strong>konten promosi disediakan</strong>, dan barang boleh <strong>ambil dulu bayar belakangan</strong>.
+          </p>
+        </div>
+
+        <div class="poster-item rounded-2xl p-5 space-y-2.5 relative">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase text-[#B45309]">
+            <span>Mitra Dropship</span>
+            <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-mono">Tanpa Stok</span>
+          </div>
+          <div class="brush-ribbon px-2.5 py-1 inline-block"><h3 class="font-extrabold text-sm text-[#2B1A12]">Praktis Tanpa Simpan Barang</h3></div>
+          <p class="text-xs text-[#6F4526] leading-relaxed">
+            Fokus berbagi katalog kepada keluarga &amp; kenalan; pengemasan rapi dan pengiriman kami bantu dari pusat distribusi Batang.
+          </p>
+        </div>
+
+        <div class="poster-item rounded-2xl p-5 space-y-2.5 relative">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase text-[#6F4526]">
+            <span>Mitra Toko</span>
+            <span class="px-2 py-0.5 rounded-full bg-[#FFF5D6] border border-[#E57E16]/30 text-[#2B1A12] font-mono">H-15</span>
+          </div>
+          <div class="brush-ribbon px-2.5 py-1 inline-block"><h3 class="font-extrabold text-sm text-[#2B1A12]">Konsinyasi Etalase Toko</h3></div>
+          <p class="text-xs text-[#6F4526] leading-relaxed">
+            Skema kerja sama khusus pemilik toko kue &amp; minimarket lokal dengan opname serta penjadwalan penarikan sisa rapi di H-15 Lebaran.
+          </p>
+        </div>
+      </div>
+
+      <!-- Kalkulator Simulasi Cuan Reseller -->
+      <div class="poster-bg relative overflow-hidden rounded-3xl p-6 sm:p-8 space-y-5 border-4 border-[#F6C619]/60 shadow-2xl text-[#FFF5D6]">
+        <div class="sticker-float absolute top-4 right-4 bg-[#F6C619] text-[#2B1A12] font-mono text-xs font-extrabold px-3.5 py-1.5 rounded-full shadow-lg border-2 border-[#FFF5D6]">
+          35 pcs = Rp50.000
+        </div>
+        <div class="relative pr-28 sm:pr-0">
+          <div class="brush-ribbon inline-block px-4 py-1 mb-2">
+            <h3 class="font-poster text-2xl sm:text-3xl font-bold text-[#2B1A12] leading-none">Kalkulator Simulasi Cuan Reseller</h3>
+          </div>
+          <p class="text-xs sm:text-sm text-[#FFF5D6]/90">Geser target penjualan Anda dan lihat estimasi keuntungan + bonus cashback blok 35 pcs secara otomatis.</p>
+        </div>
+
+        <!-- Slider Interaktif -->
+        <div class="poster-item relative rounded-2xl p-4 sm:p-5 text-[#2B1A12]">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <label for="simQtySlider" class="text-xs sm:text-sm font-bold">Target Terjual (pcs)</label>
+            <span class="font-mono text-xs sm:text-sm font-extrabold px-3 py-1 rounded-full bg-[#F6C619]/35 text-[#2B1A12]">
+              <span id="simQtyLabel">70</span> pcs
+            </span>
+          </div>
+          <input id="simQtySlider" type="range" min="15" max="210" step="5" value="70" oninput="syncSimCalc(this.value)" class="calc-slider w-full" />
+          <div class="flex justify-between text-[10px] sm:text-[11px] font-mono text-[#6F4526] mt-1.5">
+            <span>15 pcs (Min.)</span>
+            <span>35 pcs (1 Blok)</span>
+            <span>70 pcs</span>
+            <span>140 pcs</span>
+            <span>210 pcs</span>
+          </div>
+        </div>
+
+        <div class="grid sm:grid-cols-2 lg:grid-cols-5 gap-3 items-stretch relative">
+          <div class="poster-item rounded-2xl p-3.5 text-[#2B1A12]">
+            <label for="simQty" class="block text-[10px] font-bold uppercase tracking-wider text-[#6F4526] mb-1">Target Terjual (pcs)</label>
+            <input id="simQty" type="number" min="0" value="70" oninput="syncSimCalc(this.value)" class="w-full px-3 py-2 rounded-xl border border-[#E57E16]/40 bg-white text-[#2B1A12] font-mono text-base font-extrabold" />
+          </div>
+          <div class="poster-item rounded-2xl p-3.5 text-[#2B1A12]">
+            <label for="simMargin" class="block text-[10px] font-bold uppercase tracking-wider text-[#6F4526] mb-1">Selisih Jual / pcs (Rp)</label>
+            <input id="simMargin" type="number" min="0" step="1000" value="10000" oninput="hitungSim()" class="w-full px-3 py-2 rounded-xl border border-[#E57E16]/40 bg-white text-[#2B1A12] font-mono text-base font-extrabold" />
+          </div>
+          <div class="poster-item rounded-2xl p-3.5 flex flex-col justify-center">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-[#6F4526]">Blok Cashback</div>
+            <div id="simBlok" class="font-mono font-extrabold text-xl text-[#2F6B4F] mt-0.5">2 blok</div>
+          </div>
+          <div class="poster-item rounded-2xl p-3.5 flex flex-col justify-center">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-[#6F4526]">Bonus Cashback</div>
+            <div id="simCashback" class="font-mono font-extrabold text-xl text-[#E57E16] mt-0.5">Rp100.000</div>
+          </div>
+          <div class="rounded-2xl bg-[#F6C619] border-2 border-[#FFF5D6] text-[#2B1A12] p-3.5 shadow-lg flex flex-col justify-center">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-[#6F4526]">Est. Total Cuan</div>
+            <div id="simTotal" class="font-mono font-extrabold text-xl text-[#2B1A12] mt-0.5">Rp800.000</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Callout Bar -->
+      <div class="poster-bg relative overflow-hidden rounded-3xl px-6 py-7 sm:px-8 sm:py-8 text-[#FFF5D6] border-4 border-[#F6C619]/75 shadow-2xl">
+        <svg class="hero-doodles w-full h-full" viewBox="0 0 1200 220" fill="none" aria-hidden="true">
+          <circle cx="1110" cy="45" r="54" stroke="#F6C619" stroke-width="2.5" stroke-dasharray="8 6" />
+          <circle cx="80" cy="180" r="62" stroke="#FFF5D6" stroke-width="2" />
+        </svg>
+        <div class="relative grid lg:grid-cols-12 gap-6 items-center">
+          <div class="lg:col-span-8 space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="sticker-badge px-3 py-0.5 rounded-full bg-[#F6C619] text-[#2B1A12] text-[10px] font-extrabold uppercase tracking-wider">
+                Kuota Kloter Terbatas
+              </span>
+              <span class="px-3 py-0.5 rounded-full bg-[#2B1A12]/70 border border-[#F6C619]/35 text-[#F6C619] text-[10px] font-mono font-bold">
+                Ambil Dulu • Bayar Belakangan • Free Konten
+              </span>
+            </div>
+            <h3 class="font-poster text-3xl sm:text-4xl font-bold text-[#F6C619] leading-none">
+              Jadikan Ramadan Tahun Ini Sumber Cuan Paling Gampang!
+            </h3>
+            <p class="text-sm sm:text-base text-[#FFF5D6]/95 leading-relaxed max-w-2xl">
+              Amankan slot <strong>Reseller @janbo_btg</strong> cukup mulai <strong>15 pcs bebas campur varian</strong>. Dapat harga mitra, <strong>konten siap posting</strong>, fleksibilitas ambil dulu bayar belakangan, plus bonus <strong>cashback Rp50.000 / 35 pcs</strong>.
+            </p>
+          </div>
+          <div class="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col items-stretch sm:items-center lg:items-end justify-center gap-2.5">
+            <a href="#form-order" onclick="pilihJalurKemitraan()" class="sticker-float btn-shimmer w-full sm:w-auto lg:w-full text-center px-6 py-3.5 rounded-2xl text-[#2B1A12] font-extrabold text-sm transition shadow-xl border-2 border-[#FFF5D6]">
+              Gabung Reseller Sekarang &rarr;
+            </a>
+            <span class="text-[11px] text-[#FFF5D6]/80 font-medium text-center lg:text-right">
+              Slot kloter dikunci sesuai urutan chat WA
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bukti Sosial / Cerita Mitra & 3 Langkah Gabung -->
+      <div class="grid md:grid-cols-3 gap-4 pt-2">
+        <div class="poster-item rounded-2xl p-5 space-y-2 relative">
+          <div class="text-amber-500 text-sm tracking-widest">★★★★★</div>
+          <p class="text-xs text-[#6F4526] italic leading-relaxed">
+            “Awalnya cuma coba ambil 15 pcs buat arisan RT. Ternyata 2 hari ludes! Enaknya boleh ambil dulu &amp; fotonya sudah dikasih admin.”
+          </p>
+          <div class="text-[11px] font-extrabold text-[#2B1A12]">— Bunda Rina, Mitra Limpung</div>
+        </div>
+        <div class="poster-item rounded-2xl p-5 space-y-2 relative">
+          <div class="text-amber-500 text-sm tracking-widest">★★★★★</div>
+          <p class="text-xs text-[#6F4526] italic leading-relaxed">
+            “Kemasan Paket Lebaran &amp; Handbag-nya beneran mewah. Customer kantor langsung repeat order buat bingkisan keluarga.”
+          </p>
+          <div class="text-[11px] font-extrabold text-[#2B1A12]">— Kak Nisa, Reseller Batang</div>
+        </div>
+        <div class="poster-item rounded-2xl p-5 space-y-2 relative bg-[#2B1A12] text-[#FFF5D6] border-[#F6C619]">
+          <div class="text-[10px] font-mono font-bold text-[#F6C619] uppercase tracking-wider">3 Langkah Mudah</div>
+          <ol class="text-xs space-y-1.5 text-[#FFF5D6]/90 list-decimal list-inside">
+            <li>Pilih varian favorit (bebas campur)</li>
+            <li>Kirim format otomatis ke WA admin</li>
+            <li>Terima barang &amp; konten siap posting!</li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Formulir Pemesanan Multi-Varian ke WhatsApp (Tunggal / Tanpa Duplikat) -->
+    <section id="form-order" class="reveal poster-item rounded-3xl p-6 sm:p-8 space-y-5">
+            <option value="Luar Kota (Wajib Lunas)">Luar Kota (Wajib Lunas Sebelum Kirim)</option>
+          </select>
+        </div>
+        <div>
+          <label for="fNama" class="block text-xs font-bold text-[#2B1A12] mb-1">Nama Lengkap / Nama Toko</label>
+          <input id="fNama" required placeholder="Contoh: Ibu Rina / Toko Berkah" class="w-full px-3 py-2.5 rounded-xl border border-[#6F4526]/25 bg-[#FFF5D6]" />
+        </div>
+        <div class="sm:col-span-2 lg:col-span-3">
+          <label for="fWa" class="block text-xs font-bold text-[#2B1A12] mb-1">No. WhatsApp</label>
+          <input id="fWa" required placeholder="0812-xxxx-xxxx" class="w-full sm:w-80 px-3 py-2.5 rounded-xl border border-[#6F4526]/25 bg-[#FFF5D6] font-mono" />
+        </div>
+
+        <!-- Daftar Pilihan Multi-Varian -->
+        <div class="sm:col-span-2 lg:col-span-3 rounded-2xl bg-[#FFF5D6]/75 border border-[#6F4526]/20 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div class="text-xs font-extrabold text-[#2B1A12] uppercase tracking-wide">Daftar Varian Pesanan</div>
+              <div class="text-xs text-[#6F4526] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span>Total: <strong id="totalQtyLabel" class="font-mono text-[#2F6B4F]">15 pcs (Harga Reseller Aktif!)</strong></span>
+                <span class="hidden sm:inline text-[#6F4526]/40">•</span>
+                <span>Ringkasan: <strong id="totalEstimasiLabel" class="font-mono text-[#2B1A12]">Menunggu konfirmasi admin</strong></span>
+              </div>
+            </div>
+            <button type="button" onclick="tambahBarisVarian()" class="px-3.5 py-2 rounded-xl bg-[#2B1A12] hover:bg-[#6F4526] text-[#F6C619] text-xs font-bold transition">
+              + Tambah Varian
+            </button>
+          </div>
+          <div id="multiVarianWrap" class="space-y-2.5"></div>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-3">
+          <label for="fCatatan" class="block text-xs font-bold text-[#2B1A12] mb-1">Alamat / Catatan Kloter</label>
+          <textarea id="fCatatan" rows="2" placeholder="Contoh: minta info jadwal kloter terdekat &amp; ongkir ke alamat saya..." class="w-full px-3 py-2.5 rounded-xl border border-[#6F4526]/25 bg-[#FFF5D6]"></textarea>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-3">
+          <button id="btnKirimWA" type="submit" class="px-6 py-3 rounded-xl bg-[#2F6B4F] hover:bg-emerald-700 text-white font-extrabold text-sm transition shadow-md">
+            Lanjutkan ke WhatsApp @janbo_btg
+          </button>
+          <span id="waStatus" class="text-xs font-semibold text-[#2F6B4F]"></span>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-[#6F4526]/20 bg-[#2B1A12] text-[#FFF5D6] py-6 text-xs">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <strong class="font-poster text-2xl text-[#F6C619]">janbo_btg</strong> — Purnama Butter Cookies • Kabupaten Batang (@janbo_btg)
+      </div>
+      <div class="font-mono text-[#FFF5D6]/80 flex flex-wrap items-center gap-3">
+        <span>Min. Reseller 15 pcs • Cashback 35 pcs = Rp50.000 • Packing Rp3.000/pcs</span>
+        <a href="app.html" class="underline hover:text-[#F6C619] transition">Akses Admin</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    // Data Katalog Terkurasi (Sinkron dengan Notebook Janbo_btg 2026 & Poster Purnama — 22 SKU)
+    const KATALOG = [
+      { kat: 'Paket', label: 'PAKET EXCLUSIF', nama: 'Paket Exclusif Isi 6', gram: 'Box Premium', ecer: 185000, reseller: 180000, badge: 'Favorit', isCore: true },
+      { kat: 'Paket', label: 'PAKET EXCLUSIF', nama: 'Paket Exclusif Isi 4', gram: 'Box Premium', ecer: 135000, reseller: 130000, badge: 'Hampers', isCore: false },
+      { kat: 'Paket', label: 'PAKET LEBARAN', nama: 'Paket Lebaran Isi 6', gram: 'Box Musiman', ecer: 140000, reseller: 135000, badge: 'Best Seller', isCore: true },
+      { kat: 'Paket', label: 'PAKET LEBARAN', nama: 'Paket Lebaran Isi 4', gram: 'Box Musiman', ecer: 105000, reseller: 100000, badge: '', isCore: false },
+      { kat: 'Hardtop', label: 'HANDBAG', nama: 'Handbag Cookies', gram: '@400gr', ecer: 115000, reseller: 110000, badge: 'Best Seller', isCore: true },
+      { kat: 'Hardtop', label: 'HARDTOP', nama: 'Hardtop Exclusif Dus', gram: '@800gr', ecer: 110000, reseller: 105000, badge: 'Eksklusif', isCore: false },
+      { kat: 'Hardtop', label: 'HARDTOP', nama: 'Hardtop Super', gram: '@800gr', ecer: 95000, reseller: 90000, badge: 'Terlaris', isCore: true },
+      { kat: 'Hardtop', label: 'HARDTOP', nama: 'Hardtop Premium', gram: '@800gr', ecer: 85000, reseller: 80000, badge: '', isCore: false },
+      { kat: 'Nastar', label: 'NASTAR', nama: 'Nastar Kombinasi', gram: '@800gr', ecer: 90000, reseller: 85000, badge: 'Favorit', isCore: true },
+      { kat: 'Nastar', label: 'NASTAR JUMBO', nama: 'Nastar Jumbo', gram: '@700gr', ecer: 75000, reseller: 75000, badge: 'Jumbo', isCore: false },
+      { kat: 'Nastar', label: 'NASTAR JUMBO', nama: 'Kastengel Jumbo', gram: '@700gr', ecer: 75000, reseller: 75000, badge: 'Jumbo', isCore: false },
+      { kat: 'Nastar', label: 'NASTAR JUMBO', nama: 'Putri Salju Jumbo', gram: '@700gr', ecer: 75000, reseller: 75000, badge: 'Jumbo', isCore: false },
+      { kat: 'Nastar', label: 'NASTAR JUMBO', nama: 'Nastar Lipat Jumbo', gram: '@700gr', ecer: 75000, reseller: 75000, badge: 'Jumbo', isCore: false },
+      { kat: 'Nastar', label: 'NASTAR JUMBO', nama: 'Nastar Sabit Jumbo', gram: '@700gr', ecer: 75000, reseller: 75000, badge: 'Jumbo', isCore: false },
+      { kat: 'Nastar', label: 'TABUNG', nama: 'Nastar Bulat Tabung', gram: '@500gr', ecer: 70000, reseller: 65000, badge: 'Baru', isCore: true },
+      { kat: 'Nastar', label: 'TABUNG', nama: 'Nastar Sabit Tabung', gram: '@500gr', ecer: 70000, reseller: 65000, badge: 'Tabung', isCore: false },
+      { kat: 'Nastar', label: 'TABUNG', nama: 'Nastar Coklat Tabung', gram: '@500gr', ecer: 70000, reseller: 65000, badge: 'Tabung', isCore: false },
+      { kat: 'Nastar', label: 'TABUNG', nama: 'Semprit Coklat Tabung', gram: '@500gr', ecer: 70000, reseller: 65000, badge: 'Tabung', isCore: false },
+      { kat: 'Nastar', label: 'TABUNG', nama: 'Putri Salju Tabung', gram: '@500gr', ecer: 70000, reseller: 65000, badge: 'Tabung', isCore: false },
+      { kat: 'Nastar', label: 'TABUNG', nama: 'Coklat Mutiara Tabung', gram: '@500gr', ecer: 70000, reseller: 65000, badge: 'Tabung', isCore: false },
+      { kat: 'Nastar', label: 'TABUNG', nama: 'Dahlia Stroberi Tabung', gram: '@500gr', ecer: 70000, reseller: 65000, badge: 'Tabung', isCore: false },
+      { kat: 'Nastar', label: 'TABUNG', nama: 'Nastar Tulip Tabung', gram: '@500gr', ecer: 70000, reseller: 65000, badge: 'Tabung', isCore: false }
+    ];
+
+    const MIN_RESELLER_PCS = 15;
+    // Isi nomor WA admin (format internasional tanpa '+', mis. '6281234567890') agar langsung terarah
+    const ADMIN_WA_NUMBER = '';
+    let currentTier = 'ecer';
+    let activeKat = 'all';
+    let showAll22Sku = false;
+    const fmtRp = (n) => 'Rp' + Number(n || 0).toLocaleString('id-ID');
+
+    function setTierKatalog(tier) {
+      currentTier = tier === 'reseller' ? 'reseller' : 'ecer';
+      const swEcer = document.getElementById('swEcer');
+      const swReseller = document.getElementById('swReseller');
+      if (swEcer && swReseller) {
+        if (currentTier === 'ecer') {
+          swEcer.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-[#F6C619] text-[#2B1A12] whitespace-nowrap transition';
+          swReseller.className = 'px-4 py-1.5 rounded-full text-xs font-bold text-[#FFF5D6]/90 hover:text-white whitespace-nowrap transition';
+        } else {
+          swReseller.className = 'px-4 py-1.5 rounded-full text-xs font-extrabold bg-[#F6C619] text-[#2B1A12] whitespace-nowrap transition';
+          swEcer.className = 'px-4 py-1.5 rounded-full text-xs font-bold text-[#FFF5D6]/90 hover:text-white whitespace-nowrap transition';
+        }
+      }
+      renderKatalog();
+    }
+
+    function toggleAllSku() {
+      showAll22Sku = !showAll22Sku;
+      renderKatalog();
+      refreshFormSelectOptions();
+    }
+
+    function setKatKatalog(kat, btnEl) {
+      activeKat = kat;
+      document.querySelectorAll('.kat-chip').forEach(b => {
+        b.className = 'kat-chip px-3 py-1 rounded-full text-[11px] font-bold bg-[#2B1A12]/70 text-[#FFF5D6] border border-[#F6C619]/35 hover:bg-[#2B1A12] transition';
+      });
+      if (btnEl) {
+        btnEl.className = 'kat-chip px-3 py-1 rounded-full text-[11px] font-extrabold bg-[#F6C619] text-[#2B1A12] shadow transition';
+      }
+      renderKatalog();
+    }
+
+    function renderKatalog() {
+      const grid = document.getElementById('katalogGrid');
+      if (!grid) return;
+      const filteredByKat = KATALOG.filter(p => activeKat === 'all' || p.kat === activeKat);
+      const items = (activeKat === 'all' && !showAll22Sku)
+        ? filteredByKat.filter(p => p.isCore)
+        : filteredByKat;
+      const iconByKat = { Paket: '🎁', Hardtop: '🍪', Nastar: '🥧' };
+
+      const cardsHtml = items.map(p => {
+        const isResellerView = currentTier === 'reseller';
+        const priceBlock = isResellerView
+          ? `<div>
+              <div class="text-[11px] font-semibold text-[#2F6B4F]">Keuntungan Mitra Reseller</div>
+              <div class="font-extrabold text-sm text-[#2B1A12] mt-0.5">✨ Margin Spesial + Cashback</div>
+              <div class="text-[10px] font-medium text-[#6F4526]">Min. 15 pcs campur • Ambil dulu boleh</div>
+            </div>`
+          : `<div>
+              <div class="text-[11px] font-semibold text-[#6F4526]">Harga Ecer / Satuan</div>
+              <div class="font-mono font-extrabold text-lg text-[#2B1A12]">${fmtRp(p.ecer)}</div>
+              <div class="text-[10px] font-semibold text-[#2F6B4F]">Naik kelas di 15 pcs: harga mitra aktif</div>
+            </div>`;
+
+        return `
+        <article class="poster-item rounded-2xl p-5 flex flex-col justify-between gap-4 relative">
+          ${p.badge ? `<span class="sticker-badge sticker-float absolute -top-2.5 right-3 px-2.5 py-0.5 rounded-full bg-[#2F6B4F] text-[#FFF5D6] text-[10px] font-extrabold tracking-wide uppercase">${p.badge}</span>` : ''}
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2 text-[11px] font-mono font-bold text-[#6F4526]">
+              <span>${p.label}</span>
+              <span class="px-2 py-0.5 rounded-md bg-[#FFF5D6] border border-[#E57E16]/30 text-[#2B1A12]">${p.gram}</span>
+            </div>
+            <!-- Ilustrasi Wadah Toples / Box Poster -->
+            <div class="h-24 rounded-xl bg-gradient-to-br from-[#FFF5D6] to-[#FDE68A]/70 border border-[#E57E16]/25 flex flex-col items-center justify-center relative overflow-hidden">
+              <div class="w-16 h-16 rounded-full border-2 border-dashed border-[#B45309]/35 flex items-center justify-center text-3xl bg-white/70 shadow-inner">
+                ${iconByKat[p.kat] || '🍪'}
+              </div>
+            </div>
+            <!-- Pita Nama Produk Ala Poster -->
+            <div class="brush-ribbon px-3 py-1.5 text-center">
+              <h3 class="font-extrabold text-sm sm:text-base text-[#2B1A12] leading-tight">${p.nama}</h3>
+            </div>
+          </div>
+          <div class="pt-3 border-t-2 border-dashed border-[#E57E16]/30 flex items-center justify-between gap-2">
+            ${priceBlock}
+            <a href="#form-order" onclick="pilihVarian('${p.nama} (${p.gram})')" class="shrink-0 px-3 py-2 rounded-xl bg-[#2B1A12] hover:bg-[#6F4526] text-[#F6C619] text-xs font-extrabold transition shadow">
+              + Pilih
+            </a>
+          </div>
+        </article>`;
+      }).join('');
+
+      const toggleBtnHtml = activeKat === 'all'
+        ? `<div class="sm:col-span-2 lg:col-span-3 flex justify-center pt-2">
+            <button type="button" onclick="toggleAllSku()" class="px-5 py-2.5 rounded-full bg-[#2B1A12]/85 hover:bg-[#2B1A12] text-[#F6C619] border border-[#F6C619]/50 text-xs font-extrabold shadow-lg transition">
+              ${showAll22Sku ? 'Ringkas ke 6 Varian Unggulan' : 'Lihat Seluruh Varian (22 SKU)'}
+            </button>
+          </div>`
+        : '';
+
+      grid.innerHTML = cardsHtml + toggleBtnHtml;
+    }
+
+    function getVisibleKatalog() {
+      if (activeKat !== 'all') {
+        return KATALOG.filter(p => p.kat === activeKat);
+      }
+      return showAll22Sku ? KATALOG : KATALOG.filter(p => p.isCore);
+    }
+
+    function opsiVarianHTML(selected = '') {
+      const list = getVisibleKatalog();
+      const source = (selected && !list.some(p => `${p.nama} (${p.gram})` === selected))
+        ? KATALOG
+        : list;
+      return source.map(p => {
+        const val = `${p.nama} (${p.gram})`;
+        return `<option value="${val}" ${val === selected ? 'selected' : ''}>${val}</option>`;
+      }).join('');
+    }
+
+    function refreshFormSelectOptions() {
+      document.querySelectorAll('.mv-select').forEach(sel => {
+        const currentVal = sel.value;
+        sel.innerHTML = opsiVarianHTML(currentVal);
+      });
+    }
+
+    function tambahBarisVarian(selectedVal = '', qtyVal = 5) {
+      const wrap = document.getElementById('multiVarianWrap');
+      if (!wrap) return;
+      const row = document.createElement('div');
+      row.className = 'varian-row grid grid-cols-12 gap-2 items-center';
+      row.innerHTML = `
+        <div class="col-span-7 sm:col-span-8">
+          <select onchange="updateTotalQty()" class="mv-select w-full px-3 py-2.5 rounded-xl border border-[#6F4526]/25 bg-white text-xs sm:text-sm">
+            ${opsiVarianHTML(selectedVal)}
+          </select>
+        </div>
+        <div class="col-span-3 sm:col-span-3">
+          <input type="number" min="1" value="${qtyVal}" oninput="updateTotalQty()" class="mv-qty w-full px-3 py-2.5 rounded-xl border border-[#6F4526]/25 bg-white font-mono text-xs sm:text-sm" />
+        </div>
+        <div class="col-span-2 sm:col-span-1 text-right">
+          <button type="button" onclick="hapusBarisVarian(this)" class="px-2.5 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs transition" title="Hapus baris">✕</button>
+        </div>
+      `;
+      wrap.appendChild(row);
+      updateTotalQty();
+    }
+
+    function hapusBarisVarian(btn) {
+      const wrap = document.getElementById('multiVarianWrap');
+      if (!wrap || wrap.querySelectorAll('.varian-row').length <= 1) return;
+      btn.closest('.varian-row').remove();
+      updateTotalQty();
+    }
+
+    function updateTotalQty() {
+      const rows = [...document.querySelectorAll('.varian-row')];
+      const total = rows.reduce((acc, r) => acc + Math.max(0, Number(r.querySelector('.mv-qty').value) || 0), 0);
+      const isReseller = total >= MIN_RESELLER_PCS;
+      const jenis = document.getElementById('fJenis')?.value || '';
+      const zona = document.getElementById('fZona')?.value || '';
+
+      const subtotal = rows.reduce((acc, r) => {
+        const val = r.querySelector('.mv-select').value;
+        const qty = Math.max(0, Number(r.querySelector('.mv-qty').value) || 0);
+        const prod = KATALOG.find(p => `${p.nama} (${p.gram})` === val);
+        return acc + (qty * (prod ? prod.ecer : 0));
+      }, 0);
+
+      const lbl = document.getElementById('totalQtyLabel');
+      if (lbl) {
+        if (isReseller) {
+          lbl.textContent = `${total} pcs (Syarat Reseller ≥15 pcs Terpenuhi)`;
+          lbl.className = 'font-mono text-[#2F6B4F] font-extrabold';
+        } else {
+          const kurang = MIN_RESELLER_PCS - total;
+          lbl.textContent = `${total} pcs (Tambah ${kurang} pcs lagi untuk kuota Reseller)`;
+          lbl.className = 'font-mono text-[#B45309] font-bold';
+        }
+      }
+
+      const estLbl = document.getElementById('totalEstimasiLabel');
+      if (estLbl) {
+        if (jenis.includes('Reseller') || jenis.includes('Konsinyasi') || isReseller) {
+          estLbl.textContent = 'Harga Mitra dikonfirmasi Admin (incl. info konten & skema)';
+        } else {
+          estLbl.textContent = `Acuan Ecer ${fmtRp(subtotal)}`;
+        }
+      }
+
+      const btnWA = document.getElementById('btnKirimWA');
+      if (btnWA) {
+        if (jenis.includes('Konsinyasi')) btnWA.textContent = 'Ajukan Titip Toko via WhatsApp';
+        else if (jenis.includes('Reseller') || isReseller) btnWA.textContent = 'Daftar / Ajukan PO Reseller via WA';
+        else btnWA.textContent = 'Kirim Pesanan Ecer via WhatsApp';
+      }
+
+      const statusEl = document.getElementById('waStatus');
+      if (statusEl && zona.includes('Luar Kota')) {
+        statusEl.textContent = 'Catatan: Pengiriman Luar Kota diproses setelah pelunasan penuh.';
+      }
+    }
+
+    function pilihVarian(label) {
+      const rows = [...document.querySelectorAll('.varian-row')];
+      const existing = rows.find(r => r.querySelector('.mv-select').value === label);
+      if (existing) {
+        const qtyEl = existing.querySelector('.mv-qty');
+        qtyEl.value = (Number(qtyEl.value) || 0) + 1;
+        updateTotalQty();
+      } else {
+        tambahBarisVarian(label, 1);
+      }
+    }
+
+    function syncSimCalc(val) {
+      const qty = Math.max(0, Number(val) || 0);
+      const input = document.getElementById('simQty');
+      const slider = document.getElementById('simQtySlider');
+      const label = document.getElementById('simQtyLabel');
+      if (input) input.value = qty;
+      if (slider) slider.value = Math.min(210, Math.max(15, qty));
+      if (label) label.textContent = qty;
+      hitungSim();
+    }
+
+    function hitungSim() {
+      const qty = Math.max(0, Number(document.getElementById('simQty').value) || 0);
+      const margin = Math.max(0, Number(document.getElementById('simMargin').value) || 0);
+      const blok = Math.floor(qty / 35);
+      const cashback = blok * 50000;
+      const total = (qty * margin) + cashback;
+      document.getElementById('simBlok').textContent = blok + ' blok';
+      document.getElementById('simCashback').textContent = fmtRp(cashback);
+      document.getElementById('simTotal').textContent = fmtRp(total);
+    }
+
+    function kirimWA(e) {
+      e.preventDefault();
+      const jenis = document.getElementById('fJenis').value;
+      const zona = document.getElementById('fZona').value;
+      const nama = document.getElementById('fNama').value.trim();
+      const wa = document.getElementById('fWa').value.trim();
+      const catatan = document.getElementById('fCatatan').value.trim();
+
+      const rows = [...document.querySelectorAll('.varian-row')];
+      const items = rows.map(r => {
+        const v = r.querySelector('.mv-select').value;
+        const q = Math.max(1, Number(r.querySelector('.mv-qty').value) || 1);
+        return `  - ${v} : *${q} pcs*`;
+      });
+      const totalQty = rows.reduce((acc, el) => {
+        return acc + Math.max(1, Number(el.querySelector('.mv-qty')?.value) || 1);
+      }, 0);
+      const isReseller = totalQty >= MIN_RESELLER_PCS || jenis.includes('Reseller');
+
+      const msg = [
+        `Halo admin *@janbo_btg*, saya ingin mengajukan *${jenis}*.`,
+        `• Nama/Toko: ${nama}`,
+        `• No. WA: ${wa}`,
+        `• Zona: ${zona}`,
+        `• Total Varian: *${totalQty} pcs*${isReseller ? ' (Memenuhi syarat Reseller ≥15 pcs)' : ''}`,
+        isReseller ? `• Request: Info harga mitra, paket konten siap posting & skema pembayaran` : '',
+        `• Rincian Varian:`,
+        ...items,
+        catatan ? `• Catatan: ${catatan}` : ''
+      ].filter(Boolean).join('\n');
+
+      const baseUrl = ADMIN_WA_NUMBER
+        ? `https://wa.me/${ADMIN_WA_NUMBER}?text=`
+        : 'https://wa.me/?text=';
+      document.getElementById('waStatus').textContent = ADMIN_WA_NUMBER
+        ? 'Pesan siap dikirim ke WhatsApp admin @janbo_btg.'
+        : 'Pesan siap dibuka di WhatsApp (atur ADMIN_WA_NUMBER bila ingin mengunci nomor tujuan).';
+      window.open(baseUrl + encodeURIComponent(msg), '_blank', 'noopener,noreferrer');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initFormOptions();
+      renderKatalog();
+      hitungSim();
+      document.getElementById('fJenis')?.addEventListener('change', updateTotalQty);
+      document.getElementById('fZona')?.addEventListener('change', updateTotalQty);
+
+      // Scroll Reveal Observer untuk animasi masuk halus
+      const revealEls = document.querySelectorAll('.reveal');
+      if ('IntersectionObserver' in window) {
+        const obs = new IntersectionObserver((entries) => {
+          entries.forEach(entry => {
+            if (entry.isIntersecting) {
+              entry.target.classList.add('is-visible');
+              obs.unobserve(entry.target);
+            }
+          });
+        }, { threshold: 0.08 });
+        revealEls.forEach(el => obs.observe(el));
+      } else {
+        revealEls.forEach(el => el.classList.add('is-visible'));
+      }
+    });
+
+    function initFormOptions() {
+      const wrap = document.getElementById('multiVarianWrap');
+      if (wrap && wrap.children.length === 0) {
+        tambahBarisVarian('Paket Lebaran Isi 6 (Box Musiman)', 5);
+        tambahBarisVarian('Hardtop Super (@800gr)', 5);
+        tambahBarisVarian('Nastar Bulat Tabung (@500gr)', 5);
+      }
+      updateTotalQty();
+    }
+  </script>
+</body>
+</html>
