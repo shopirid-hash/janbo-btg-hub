@@ -73,6 +73,7 @@ function createSeedData() {
         status: 'aktif',
         tanggal_mulai: '2027-02-01',
         tanggal_selesai: '2027-03-31',
+        min_qty_reseller: 15,
         ambang_cashback_pcs: 35,
         nominal_cashback: 50000,
         tarif_packing: 3000,
@@ -86,6 +87,7 @@ function createSeedData() {
         status: 'tutup',
         tanggal_mulai: '2026-02-15',
         tanggal_selesai: '2026-04-05',
+        min_qty_reseller: 10,
         ambang_cashback_pcs: 35,
         nominal_cashback: 50000,
         tarif_packing: 3000,
@@ -99,6 +101,7 @@ function createSeedData() {
         status: 'tutup',
         tanggal_mulai: '2025-02-28',
         tanggal_selesai: '2025-04-15',
+        min_qty_reseller: 10,
         ambang_cashback_pcs: 35,
         nominal_cashback: 50000,
         tarif_packing: 3000,
@@ -112,6 +115,7 @@ function createSeedData() {
         status: 'tutup',
         tanggal_mulai: '2024-03-10',
         tanggal_selesai: '2024-04-20',
+        min_qty_reseller: 10,
         ambang_cashback_pcs: 35,
         nominal_cashback: 50000,
         tarif_packing: 3000,
@@ -238,17 +242,10 @@ export function uid(prefix = 'id') {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-/**
- * Generator idempotency_key unik untuk mencegah duplikasi transaksi / partial write
- * saat mengirim mutasi stok, pembayaran, atau konversi nota ke Supabase RPC.
- */
 export function generateIdempotencyKey(scope = 'tx') {
   return `${scope}_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 }
 
-/**
- * Sanitasi string anti-XSS untuk seluruh render HTML dinamis lintas modul.
- */
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -258,10 +255,6 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-/**
- * Sinkronisasi data awal dari Supabase saat IS_PREVIEW = false dan sesi Auth aktif.
- * Aman dipanggil saat mode preview (langsung mengembalikan status skipped).
- */
 export async function syncFromSupabase() {
   if (IS_PREVIEW || !supabaseClient) {
     return { ok: true, mode: 'preview' };
@@ -326,9 +319,6 @@ export function formatRupiah(nominal = 0) {
   }).format(n);
 }
 
-/**
- * Guard historis: OPEX kosong/null ditampilkan sebagai 'Belum dicatat' (bukan #REF! atau Rp0)
- */
 export function formatOpex(nominal) {
   if (nominal === null || nominal === undefined || nominal === '') return 'Belum dicatat';
   return formatRupiah(nominal);
@@ -403,15 +393,18 @@ export function getActivePeriodeId() {
 }
 
 export function getActivePeriodeConfig(periodeId = getActivePeriodeId()) {
-  return db.periode.find((p) => p.id === periodeId) || {
+  const found = db.periode.find((p) => p.id === periodeId);
+  return {
     id: periodeId,
     nama: periodeId,
+    min_qty_reseller: 15,
     ambang_cashback_pcs: 35,
     nominal_cashback: 50000,
     tarif_packing: 3000,
     ongkir_ref: 5000,
     target_sweep: 'H-15',
-    target_tutup: 'H-10'
+    target_tutup: 'H-10',
+    ...(found || {})
   };
 }
 
@@ -450,8 +443,13 @@ export function getHargaPeriode(produkId, periodeId = getActivePeriodeId()) {
   };
 }
 
+/**
+ * Terpesan = Qty PO Terbuka + Qty Nota Belum Diambil/Dikirim
+ */
 export function getStokTerpesanMap(periodeId = getActivePeriodeId()) {
   const map = new Map();
+
+  // 1. PO Terbuka
   const rekapIds = new Set(
     (db.rekap_order || [])
       .filter((r) => r.periode_id === periodeId && r.status === 'terbuka')
@@ -461,6 +459,18 @@ export function getStokTerpesanMap(periodeId = getActivePeriodeId()) {
     if (!rekapIds.has(it.rekap_order_id)) continue;
     map.set(it.produk_id, (map.get(it.produk_id) || 0) + (Number(it.qty) || 0));
   }
+
+  // 2. Nota Belum Diambil / Dikirim
+  const notaBelumKirimIds = new Set(
+    (db.nota || [])
+      .filter((n) => n.periode_id === periodeId && n.status_kirim !== 'diambil_dikirim')
+      .map((n) => n.id)
+  );
+  for (const ni of db.nota_item || []) {
+    if (!notaBelumKirimIds.has(ni.nota_id)) continue;
+    map.set(ni.produk_id, (map.get(ni.produk_id) || 0) + (Number(ni.qty) || 0));
+  }
+
   return map;
 }
 
@@ -694,6 +704,9 @@ export async function konversiRekapKeNota({ rekap_id, item_ids, nomor_nota }) {
   const items = db.rekap_order_item.filter((i) => i.rekap_order_id === rekap_id && item_ids.includes(i.id));
   if (!items.length) throw new Error('Pilih minimal 1 item untuk dikonversi.');
 
+  const cfg = getActivePeriodeConfig(rekap.periode_id);
+  const minReseller = Number(cfg.min_qty_reseller) || 15;
+
   const finalNomorNota = nomor_nota || `INV-${Date.now().toString().slice(-6)}`;
   const totalQty = items.reduce((a, i) => a + (Number(i.qty) || 0), 0);
   const reseller = db.reseller.find((r) => r.id === rekap.reseller_id);
@@ -702,7 +715,7 @@ export async function konversiRekapKeNota({ rekap_id, item_ids, nomor_nota }) {
 
   for (const it of items) {
     const hp = getHargaPeriode(it.produk_id, rekap.periode_id);
-    const harga = totalQty >= 10 ? hp.harga_reseller : hp.harga_ecer;
+    const harga = totalQty >= minReseller ? hp.harga_reseller : hp.harga_ecer;
     totalTagihan += it.qty * harga;
     db.nota_item.push({ id: uid('ni'), nota_id: notaId, produk_id: it.produk_id, qty: it.qty, harga_satuan_snapshot: harga });
     db.mutasi_stok.unshift({
@@ -725,6 +738,7 @@ export async function konversiRekapKeNota({ rekap_id, item_ids, nomor_nota }) {
     total_tagihan: totalTagihan,
     total_dibayar: 0,
     status_bayar: 'belum_bayar',
+    status_kirim: 'belum_kirim',
     created_at: new Date().toISOString()
   };
   db.nota.unshift(nota);
